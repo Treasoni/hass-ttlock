@@ -24,7 +24,7 @@ python3 .ai/agent.py check
 
 打开 [Actions → Lint & Test](https://github.com/Treasoni/hass-ttlock/actions/workflows/lint_test.yml)，选择 **Run workflow**，确认分支为 `develop` 或要验证的其他分支，再点击 **Run workflow**。手动和推送触发使用同一套检查。
 
-在运行详情中核对提交号，以及 pre-commit、HACS、Hassfest 和 Tests 四项结果。打开 **Tests (Python 3.14) → Run tests**，在日志末尾查看通过数量和覆盖率。未配置 Codecov 令牌的 Fork 仍会运行完整测试并计算覆盖率，跳过向 Codecov 上传报告的步骤。
+在运行详情核对提交号、静态检查、HACS、Hassfest、完整测试、迁移和维护脚本测试。打开 **Tests (Python 3.14) → Run tests** 查看通过数量和覆盖率。合并请求只生成报告。本仓库可信的 `develop` 和 `main` 运行通过独立任务上传 Codecov。参阅[维护指南](../maintenance.md)了解每周检查及发版步骤。
 
 ## 提交前检查
 

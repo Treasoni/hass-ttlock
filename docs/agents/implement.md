@@ -1,12 +1,12 @@
 # Implement: PR workflow
 
-`/implement` is expected to end with an open PR, not just local commits — this repo's PRs all target `develop` (see recent merged PRs for the pattern).
+`/implement` normally ends with a PR targeting `Treasoni/hass-ttlock:develop`. Explicitly select this repository so the GitHub CLI does not target the upstream project. See [the maintenance guide](../maintenance.md) for stable releases and hotfixes.
 
 `script/check` **must** pass locally before any push that opens or updates a PR — docs-only diffs included. Once it is green and `/code-review` is clean:
 
 1. If working directly on `develop`, create a feature branch first (short, descriptive name; doesn't need to match the issue title verbatim).
 2. Commit, then push the branch with `-u`.
-3. Open a PR against `develop` with `gh pr create`, referencing the issue (`Closes #<n>`) in the body.
+3. Open a PR using `gh pr create --repo Treasoni/hass-ttlock --base develop`, referencing the issue (`Closes #<n>`) in the body.
 
 No separate confirmation needed for the commit/push/PR steps themselves — that's covered by the exception in `AGENTS.md`. Still surface the PR URL back to the user afterward.
 

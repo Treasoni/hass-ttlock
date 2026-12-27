@@ -160,6 +160,30 @@ class TestGetAndPost:
         assert str(mocker.mock_calls[0][1]).startswith(BASE)
         await session.close()
 
+    @pytest.mark.parametrize(
+        ("region", "host"), [("cn", "cnapi.ttlock.com"), ("eu", "euapi.ttlock.com")]
+    )
+    @pytest.mark.parametrize(
+        "errcode",
+        [-3002, -2018, 30006, -4043],
+        ids=["gateway-offline", "permission-denied", "rate-limit", "remote-disabled"],
+    )
+    async def test_failed_unlock_preserves_code_without_replaying_command(
+        self, mock_oauth_session, mocker: AiohttpClientMocker, region, host, errcode
+    ):
+        mocker.get(
+            f"https://{host}/v3/lock/unlock",
+            json={"errcode": errcode, "errmsg": "simulated cloud error"},
+        )
+        async with mocker.create_session(None) as session:
+            client = TTLockApi(session, mock_oauth_session, region=region)
+            with pytest.raises(RequestFailed) as error:
+                await client.unlock(42)
+
+        assert error.value.errcode == errcode
+        assert mocker.call_count == 1
+        assert mocker.mock_calls[0][1].query["lockId"] == "42"
+
 
 class TestPerLockLogging:
     async def test_debug_on_one_lock_logger_does_not_capture_another_locks_records(

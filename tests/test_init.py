@@ -18,6 +18,7 @@ from custom_components.ttlock.capture import LockTrafficCapture
 from custom_components.ttlock.const import (
     CONF_BLUETOOTH_ENABLED,
     CONF_POLL_INTERVAL,
+    CONF_REGION,
     CONF_SLOW_POLL_INTERVAL,
     CONF_WEBHOOK_STATUS,
     DOMAIN,
@@ -652,7 +653,7 @@ async def test_auth_errcode_from_get_locks_is_a_setup_error(
     assert config_entry.state is ConfigEntryState.SETUP_ERROR
 
 
-def _entry_with_expired_token() -> MockConfigEntry:
+def _entry_with_expired_token(**extra_data) -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -665,8 +666,40 @@ def _entry_with_expired_token() -> MockConfigEntry:
                 "expires_at": time() - 1000,
                 "scope": "",
             },
+            **extra_data,
         },
     )
+
+
+@pytest.mark.parametrize(
+    ("region", "host"), [("cn", "cnapi.ttlock.com"), ("eu", "euapi.ttlock.com")]
+)
+async def test_refresh_and_discovery_stay_in_region(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, region: str, host: str
+):
+    """An expired token is rotated before either discovery request is sent."""
+    entry = _entry_with_expired_token(**{CONF_REGION: region})
+    aioclient_mock.post(
+        f"https://{host}/oauth2/token",
+        json={
+            "access_token": "new-access",
+            "refresh_token": "new-refresh",
+            "expires_in": 3600,
+            "token_type": "Bearer",
+        },
+    )
+    aioclient_mock.post(f"https://{host}/v3/key/list", json={"list": []})
+    aioclient_mock.get(f"https://{host}/v3/gateway/list", json={"list": []})
+
+    await _setup_entry(hass, entry)
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data["token"]["refresh_token"] == "new-refresh"
+    assert aioclient_mock.call_count == 3
+    refresh, keys, gateways = aioclient_mock.mock_calls
+    assert refresh[2]["refresh_token"] == "mock-refresh-token"
+    for call in (keys, gateways):
+        assert call[1].query["accessToken"] == "new-access"
 
 
 @pytest.mark.parametrize(

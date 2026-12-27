@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Start a discussion (config, doubts, docs)
-    url: https://github.com/jbergler/hass-ttlock/discussions
-    about: If you have general questions, or are unsure about whether a bug report is the right thing to open, click here to create a Discussion instead of an Issue.
+  - name: 通通锁云端接入与排障
+    url: https://github.com/Treasoni/hass-ttlock/blob/develop/docs/guide-zh-CN.md
+    about: 安装、迁移、区域选择、网关和回调设置

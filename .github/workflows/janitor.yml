@@ -1,17 +1,17 @@
+name: Check issue details
 on:
   issues:
     types: [opened, edited]
 
+permissions:
+  contents: read
+
 jobs:
-  auto_close_issues:
-    if: "!contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.issue.author_association)"
+  check:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v1
-      - name: Automatically close issues that don't follow the issue template
-        uses: ergo720/auto-close-issues@v1
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          issue-close-message: "@${issue.user.login}: hello! :wave:\n\nThis issue is being automatically closed because it does not follow the [issue template](https://github.com/jbergler/hass-ttlock/blob/develop/.github/ISSUE_TEMPLATE/issue.md) — in particular, please include a lock's diagnostics download (see **Required information** in the template). Edit this issue to add the missing sections and it will reopen automatically."
-          closed-issues-label: "invalid"
+      - name: Flag incomplete reports for manual review
+        run: |
+          if ! jq -e '.issue.body // "" | contains("## Required information")' "$GITHUB_EVENT_PATH" >/dev/null; then
+            echo "::warning::Missing version details. Request sanitized reproduction steps only."
+          fi

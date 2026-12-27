@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Exercise the actual packaged integration between two runs of the original.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+original=7aa521fb8a4f46f065e5892b5fff1659bdc54a1c  # upstream v0.18.1
+python="$PWD/.venv/bin/python"
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+export MIGRATION_STATE="$work"
+for stage in original candidate rollback; do
+  echo "Testing migration stage: $stage"
+  target="$work/$stage"
+  mkdir -p "$target/custom_components/ttlock"
+  cp -R tests pyproject.toml "$target/"
+  if [[ "$stage" == candidate ]]; then
+    unzip -q dist/ttlock.zip -d "$target/custom_components/ttlock"
+  else
+    git archive "$original" custom_components/ttlock | tar -x -C "$target"
+  fi
+  (cd "$target" && MIGRATION_STAGE="$stage" "$python" -m pytest -q tests/migration_scenario.py)
+done

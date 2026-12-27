@@ -1,0 +1,89 @@
+name: Sync upstream
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Check the candidate without pushing a branch or creating a PR
+        type: boolean
+        default: true
+
+permissions: {}
+concurrency:
+  group: sync-upstream-develop
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: >-
+      github.repository == 'Treasoni/hass-ttlock' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      snapshot: ${{ steps.plan.outputs.snapshot }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: plan
+        run: node .github/scripts/sync_upstream.mjs plan
+
+  check:
+    needs: plan
+    if: needs.plan.outputs.snapshot != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - name: Rebuild the exact candidate in a detached worktree
+        env:
+          SNAPSHOT: ${{ needs.plan.outputs.snapshot }}
+        run: node .github/scripts/sync_upstream.mjs checkout
+      # The only job that executes candidate code. Never consume its outputs,
+      # caches or artifacts in the writer.
+      - name: Run script/check without credentials
+        working-directory: ${{ runner.temp }}/upstream-candidate
+        run: |
+          env -i HOME="$HOME" PATH="$PATH" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" \
+            LANG=C.UTF-8 CI=true UV_LOCKED=1 bash -euc '
+            uv sync --locked --all-extras --dev
+            script/check
+          '
+
+  propose:
+    needs: [plan, check]
+    if: >-
+      needs.check.result == 'success' &&
+      (github.event_name == 'schedule' || github.event.inputs.dry_run == 'false')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify all tips and the checked tree before updating the PR
+        env:
+          SNAPSHOT: ${{ needs.plan.outputs.snapshot }}
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/sync_upstream.mjs propose

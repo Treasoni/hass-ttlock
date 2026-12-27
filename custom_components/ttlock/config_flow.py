@@ -130,7 +130,7 @@ class TTLockAuthFlowHandler(
                     self.hass, self._oauth_data[CONF_WEBHOOK_ID]
                 ),
                 "console_url": "https://open.ttlock.com/manager",
-                "docs_url": "https://github.com/jbergler/hass-ttlock?tab=readme-ov-file#creating-an-oauth-app",
+                "docs_url": "https://github.com/Treasoni/hass-ttlock#create-a-ttlock-developer-application",
             },
         )
 

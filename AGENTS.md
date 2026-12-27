@@ -2,6 +2,12 @@
 
 A Home Assistant custom integration (HACS) for TTLock smart locks. Domain: `ttlock`.
 
+## Maintaining the fork
+
+- Read [the maintenance guide](docs/maintenance.md) before syncing, packaging or releasing. Normal changes and reviewed upstream merges target `Treasoni/hass-ttlock:develop`. Preserve both parents of an upstream merge. Keep `main` for verified releases and their hotfixes.
+- Preserve config entries, device identifiers and entity unique IDs. A lock entity's class name affects its identity. Rehearse migrations and rollback in isolation.
+- CI uses simulated locks only. Keep TTLock credentials, device records, callbacks and HA backups private. The maintainer performs on-site tests and confirms publication separately.
+
 ## Must not
 
 - **Never commit or push without being asked** — except when running the `/implement` skill (see `docs/agents/implement.md`).

@@ -1,45 +1,151 @@
-name: Build
+name: Build TTLock candidate
 
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to package (e.g. 0.19.0)"
+        type: string
+        required: true
+      draft:
+        description: "Also prepare an unpublished release draft from main"
+        type: boolean
+        default: false
+      verified_sha256:
+        description: "For a draft, enter the SHA-256 of the tested ttlock.zip"
+        type: string
+        required: false
+      verified_on_device:
+        description: "I confirmed migration, rollback and required device checks"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ttlock-candidate-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.package.outputs.tag }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v3
-
-      - name: Get version
-        id: version
-        uses: home-assistant/actions/helpers/version@master
-
-      - name: Patch manifest and zip
-        run: |
-          sed -i 's/v0.0.0/${{ steps.version.outputs.version }}/' custom_components/ttlock/manifest.json
-          cd custom_components/ttlock/
-          zip ../../ttlock.zip -r ./
-
-      - uses: JasonEtco/upload-to-release@master
+      - name: Require a release or development branch
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          args: ./ttlock.zip application/zip
+          DRAFT: ${{ inputs.draft }}
+          VERIFIED: ${{ inputs.verified_on_device }}
+          EXPECTED: ${{ inputs.verified_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/develop || "$GITHUB_REF" == refs/heads/main ]]
+          if [[ "$DRAFT" == true ]]; then
+            [[ "$GITHUB_REPOSITORY" == Treasoni/hass-ttlock && "$GITHUB_REF" == refs/heads/main ]]
+            [[ "$VERIFIED" == true && "$EXPECTED" =~ ^[0-9a-f]{64}$ ]] || {
+              echo "::error::Confirm acceptance and supply the tested archive SHA-256."
+              exit 1
+            }
+          fi
 
-  release-notes:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test and package the selected commit
+        id: package
+        env:
+          VERSION: ${{ inputs.version }}
+          EXPECTED: ${{ inputs.verified_sha256 }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 .github/scripts/test_build_release.py
+          python3 .github/scripts/build_release.py -- "$VERSION"
+          python3 .github/scripts/build_release.py --verify-only -- "$VERSION"
+          digest=$(sha256sum dist/ttlock.zip | cut -d' ' -f1)
+          if [[ -n "$EXPECTED" && "$digest" != "$EXPECTED" ]]; then
+            echo "::error::The package differs from the verified candidate."
+            exit 1
+          fi
+          tag="v${VERSION#v}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          printf 'Candidate %s  \nCommit %s  \nSHA-256 %s\n' "$tag" "$GITHUB_SHA" "$digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: ttlock-${{ steps.package.outputs.tag }}-${{ github.run_attempt }}
+          path: |
+            dist/ttlock.zip
+            dist/ttlock.zip.sha256
+          if-no-files-found: error
+
+  draft:
+    if: inputs.draft && inputs.verified_on_device && github.repository == 'Treasoni/hass-ttlock' && github.ref == 'refs/heads/main'
+    needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
-
+      actions: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            .github/release-footer.md
+          sparse-checkout-cone-mode: false
 
-      - name: Add contributor thanks and support footer
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          path: dist
+          merge-multiple: true
+
+      - name: Check the candidate and create a new draft only
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ needs.build.outputs.tag }}
+          EXPECTED: ${{ inputs.verified_sha256 }}
         run: |
-          gh release view "$TAG" --json body --jq .body > body.md
-          python3 .github/scripts/release_footer.py < body.md > new-body.md
-          gh release edit "$TAG" --notes-file new-body.md
+          set -euo pipefail
+          test "$(sha256sum dist/ttlock.zip | cut -d' ' -f1)" = "$EXPECTED"
+          test "$(cat dist/ttlock.zip.sha256)" = "$EXPECTED  ttlock.zip"
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          # A PR merge result is not evidence that this exact main commit passed.
+          gh api "$repo/actions/workflows/lint_test.yml/runs?branch=main&head_sha=$GITHUB_SHA&per_page=100" |
+            jq -e --arg sha "$GITHUB_SHA" '
+              [.workflow_runs[] | select(.head_sha == $sha and .head_branch == "main"
+                and (.event == "push" or .event == "workflow_dispatch"))]
+              | max_by(.run_number) | .conclusion == "success"
+            ' >/dev/null || { echo "::error::Missing successful Lint & Test on main."; exit 1; }
+
+          # A draft can exist before its tag. Check both lists and never overwrite either.
+          gh api "$repo/git/matching-refs/tags/" --paginate --jq '.[].ref' > tags.txt
+          gh api "$repo/releases?per_page=100" --paginate --jq '.[].tag_name' > releases.txt
+          if grep -Fxq -e "refs/tags/$TAG" -e "refs/tags/${TAG#v}" tags.txt ||
+             grep -Fxq -e "$TAG" -e "${TAG#v}" releases.txt; then
+            echo "::error::Tag or release already exists. Review it before continuing."
+            exit 1
+          fi
+
+          gh api "$repo/releases/generate-notes" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" --jq .body > generated.md
+          printf 'Commit %s  \nSHA-256 (ttlock.zip) %s\n\n' "$GITHUB_SHA" "$EXPECTED" > notes.md
+          python3 .github/scripts/release_footer.py < generated.md >> notes.md
+          gh release create "$TAG" dist/ttlock.zip dist/ttlock.zip.sha256 \
+            --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
+
+          # A partially uploaded draft must be reviewed instead of retried or published.
+          gh api "$repo/releases?per_page=100" --paginate |
+            jq -es --arg tag "$TAG" --arg sha "$GITHUB_SHA" --arg digest "sha256:$EXPECTED" '
+              [ .[][] | select(.tag_name == $tag) ] |
+              length == 1 and .[0].draft and .[0].target_commitish == $sha and
+              any(.[0].assets[]; .name == "ttlock.zip" and .state == "uploaded" and .digest == $digest) and
+              any(.[0].assets[]; .name == "ttlock.zip.sha256" and .state == "uploaded")
+            ' >/dev/null || { echo "::error::Review draft and assets in GitHub Releases."; exit 1; }

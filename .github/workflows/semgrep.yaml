@@ -1,22 +1,23 @@
 name: Semgrep
 on:
-  pull_request: {}
-  push:
-    branches:
-      - develop
-    paths:
-      - .github/workflows/semgrep.yml
+  pull_request:
+  workflow_dispatch:
   schedule:
     - cron: "17 0 * * *"
+
+permissions:
+  contents: read
+
 jobs:
   semgrep:
     name: Scan
     runs-on: ubuntu-latest
-    env:
-      SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+    timeout-minutes: 10
     container:
-      image: returntocorp/semgrep
-    if: (github.actor != 'dependabot[bot]')
+      image: semgrep/semgrep
     steps:
-      - uses: actions/checkout@v3
-      - run: semgrep ci
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Scan Python without repository secrets
+        run: semgrep scan --config p/python --metrics=off --error --severity ERROR custom_components/ttlock

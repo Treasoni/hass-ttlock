@@ -4,74 +4,145 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    branches: [develop, base, sensor]
+    branches: [develop, main, base, sensor, 'hotfix/**']
+
+permissions:
+  contents: read
 
 jobs:
   pre-commit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
       - uses: pre-commit/action@v3.0.0
 
   validate_hacs:
-    name: "HACS"
+    name: HACS
     runs-on: ubuntu-latest
     steps:
-      - uses: "actions/checkout@v6"
-      - name: HACS Action
-        uses: "hacs/action@22.5.0"
+      - uses: actions/checkout@v6
         with:
-          category: "integration"
+          persist-credentials: false
+      - uses: hacs/action@22.5.0
+        with:
+          category: integration
 
   validate_hassfest:
-    name: "Hassfest"
-    runs-on: "ubuntu-latest"
+    name: Hassfest
+    runs-on: ubuntu-latest
     steps:
-      - uses: "actions/checkout@v6"
-      - uses: "home-assistant/actions/hassfest@master"
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: home-assistant/actions/hassfest@master
 
   test:
-    runs-on: "ubuntu-latest"
-    name: "Tests (Python ${{ matrix.python-version }})"
-    env:
-      # Forks still produce local coverage and JUnit reports without Codecov.
-      UPLOAD_CODECOV: ${{ !github.event.repository.fork || secrets.CODECOV_TOKEN != '' }}
-    strategy:
-      matrix:
-        python-version: ["3.14"]
+    runs-on: ubuntu-latest
+    name: Tests (Python 3.14)
+    timeout-minutes: 20
     steps:
-      - name: Check out code from GitHub
-        uses: "actions/checkout@v6"
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-      - name: "Set up Python"
-        uses: actions/setup-python@v6
+      - uses: actions/checkout@v6
         with:
-          python-version: "${{ matrix.python-version }}"
-      - name: Install the project
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - name: Install the locked project
         run: uv sync --locked --all-extras --dev
       - name: Run tests
+        env:
+          UV_LOCKED: 'true'
+          PYTEST_ADDOPTS: >-
+            -q --timeout=9 --durations=10 -n auto --cov --cov-report=term
+            --cov-report=xml -o console_output_style=count -p no:sugar
+            --junitxml=junit.xml -o junit_family=legacy tests
+        run: script/check
+      - name: Preserve the two reports
+        if: ${{ !cancelled() && hashFiles('coverage.xml', 'junit.xml') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pytest-reports
+          path: |
+            coverage.xml
+            junit.xml
+          retention-days: 7
+          if-no-files-found: error
+
+  maintenance:
+    name: Maintenance checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: node --test .github/scripts/sync_upstream.test.mjs
+      - run: python .github/scripts/test_build_release.py
+
+  migration:
+    name: Original → candidate → rollback
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: uv sync --locked --all-extras --dev
+      - run: python .github/scripts/build_release.py 0.19.0
+      - run: bash script/check-migration
+
+  codecov:
+    name: Publish verified reports
+    needs: test
+    if: >-
+      github.repository == 'Treasoni/hass-ttlock' &&
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pytest-reports
+      - name: Check both XML reports and commit
         run: |
-          uv run pytest \
-            -q \
-            --timeout=9 \
-            --durations=10 \
-            -n auto \
-            --cov \
-            --cov-report=term \
-            --cov-report=xml \
-            -o console_output_style=count \
-            -p no:sugar \
-            --junitxml=junit.xml -o junit_family=legacy \
-            tests
-      - name: Upload coverage reports to Codecov
-        if: ${{ !cancelled() && env.UPLOAD_CODECOV == 'true' }}
-        uses: codecov/codecov-action@v5
+          test -s coverage.xml && test -s junit.xml
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Upload coverage
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
+          files: coverage.xml
+          disable_search: true
+          plugins: noop
+          fail_ci_if_error: true
           token: ${{ secrets.CODECOV_TOKEN }}
-      - name: Upload test results to Codecov
-        if: ${{ !cancelled() && env.UPLOAD_CODECOV == 'true' }}
-        uses: codecov/test-results-action@v1
+      - name: Upload test results
+        if: ${{ !cancelled() && hashFiles('junit.xml') != '' }}
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
+          report_type: test_results
+          files: junit.xml
+          disable_search: true
+          plugins: noop
+          fail_ci_if_error: true
           token: ${{ secrets.CODECOV_TOKEN }}

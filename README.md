@@ -4,17 +4,14 @@
 
 使用 Docker 部署 Home Assistant 的用户，可以从这里开始。教程涵盖中国区开发者应用申请、网关配置、手动安装、远程开关锁、仪表盘和 `-4043` 排障。
 
-本仓库为 `Treasoni/hass-ttlock`。要安装此版本，请按中文教程复制 `custom_components/ttlock`。下方版本徽章和 HACS 链接对应上游 `jbergler/hass-ttlock`。
+本仓库由 Treasoni 独立维护，基于 [Jonas Bergler 的原版集成](https://github.com/jbergler/hass-ttlock)。`develop` 用于开发，稳定版从 `main` 发布。首次正式发布前，请只在测试环境中试用候选包。参阅[迁移与回退指南](docs/guide-zh-CN.md#8-更新与回退)和[维护指南](docs/maintenance.md)。
 
 ## About this integration
 
 Home Assistant integration for TTLock-based locks. It uses the TTLock cloud for setup and control, and can read lock state directly over Bluetooth.
 
-[<img src="https://img.shields.io/github/v/release/jbergler/hass-ttlock?style=for-the-badge" />](https://github.com/jbergler/hass-ttlock/releases/latest)
-<picture><img src="https://img.shields.io/github/downloads/jbergler/hass-ttlock/total?style=for-the-badge" /></picture>
-<picture><img src="https://img.shields.io/github/downloads/jbergler/hass-ttlock/latest/total?style=for-the-badge" /></picture>
-[<img src="https://img.shields.io/codecov/c/github/jbergler/hass-ttlock?style=for-the-badge&token=EJI902TDWE" />](https://app.codecov.io/gh/jbergler/hass-ttlock)
-[<img src="https://img.shields.io/badge/buy_me_a_coffee-say_thanks-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" />](https://www.buymeacoffee.com/jbergler)
+[Releases](https://github.com/Treasoni/hass-ttlock/releases) · [Test runs](https://github.com/Treasoni/hass-ttlock/actions/workflows/lint_test.yml) · [Coverage](https://app.codecov.io/github/Treasoni/hass-ttlock) · [Report an issue](https://github.com/Treasoni/hass-ttlock/issues/new/choose)
+
 
 ## Features
 
@@ -64,7 +61,7 @@ Accounts, Developer applications, and locks are not shared between these clouds.
 
 1. Open the Developer portal for your region and create an account.
 2. Register an application. Approval can take a few days.
-3. To install this fork, copy `custom_components/ttlock` into the `custom_components` folder of your Home Assistant configuration directory. Alternatively, install the [upstream project through HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=jbergler&repository=hass-ttlock&category=integration). Choose one version and restart Home Assistant.
+3. Once a stable [release](https://github.com/Treasoni/hass-ttlock/releases) is available, add `https://github.com/Treasoni/hass-ttlock` as a [custom integration repository in HACS](https://www.hacs.xyz/docs/faq/custom_repositories/) and select that release. For a manual installation, extract `ttlock.zip` into `custom_components/ttlock/` and restart Home Assistant. Both repositories use the same `ttlock` directory. Back up first and keep a single update source. Retain existing HA entries when switching.
 4. [Add the TTLock integration](https://my.home-assistant.io/redirect/config_flow_start/?domain=ttlock).
 5. Enter the Client ID and Client Secret from your Developer application.
 6. Choose your region, then enter the username and password from the TTLock mobile app. Do not use your Developer portal login here.
@@ -136,7 +133,7 @@ Calling `ttlock.update_state` often can use a large part of the TTLock API allow
 
 These locks have worked for at least one user. A report does not mean every feature works on every firmware version.
 
-If your lock works, please add its model, firmware, connection method, and tested features to [issue #1](https://github.com/jbergler/hass-ttlock/issues/1).
+You can report your lock model, firmware, connection method and tested features in [this fork's issue tracker](https://github.com/Treasoni/hass-ttlock/issues). Omit identifiers and access details.
 
 - [Catchface Smart Lock](https://s.click.aliexpress.com/e/_DFtl1Wd)
 - [Cielsa Dawn Fingerprint Digital Doorknob](https://www.amazon.com/dp/B09B557YZK)
@@ -194,15 +191,7 @@ After it no longer has any entities and is gone from the TTLock account, remove 
 
 ## Reporting issues
 
-Before opening an issue:
-
-1. Update to the latest hass-ttlock release.
-2. Reproduce the problem.
-3. Download diagnostics for the affected lock. If no lock device exists, download the integration diagnostics.
-4. Include the Home Assistant version, integration version, exact action, and exact error.
-5. Review the diagnostics file before posting it publicly, especially if it came from an older integration version.
-
-Diagnostics include recent TTLock traffic and connection details. You do not need to turn on debug logging first.
+[Report a problem](https://github.com/Treasoni/hass-ttlock/issues/new/choose) with the HA and integration versions, installation source, region, transport, reproduction steps and sanitized error code. Use fictional values. Keep diagnostic downloads and raw logs private. They may contain traffic, access details, callbacks and lock history.
 
 ## Development
 
@@ -213,10 +202,6 @@ TTLock Cloud API documentation:
 - [EU / International](https://euopen.ttlock.com/document)
 - [China](https://cnopen.ttlock.com/document)
 
-## Say thanks
+## Credits
 
-This integration is built by me and a growing list of [contributors](https://github.com/jbergler/hass-ttlock/graphs/contributors). Thank you to everyone who has sent a fix, tested a lock, or written a useful bug report.
-
-If it has made your setup better and you would like to say thanks, you can [buy me a coffee](https://www.buymeacoffee.com/jbergler).
-
-[![Buy me a coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://www.buymeacoffee.com/jbergler)
+This fork is maintained by [Treasoni](https://github.com/Treasoni). Thanks to [Jonas Bergler and the original contributors](https://github.com/jbergler/hass-ttlock/graphs/contributors) for the upstream integration. See the [MIT license](LICENSE). The [original author's sponsor link](https://www.buymeacoffee.com/jbergler) supports Jonas Bergler.

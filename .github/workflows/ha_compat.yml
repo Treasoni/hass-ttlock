@@ -1,0 +1,199 @@
+name: HA compatibility
+
+on:
+  schedule:
+    - cron: "27 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: "Optional full candidate SHA for comparison before the first stable release"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.result }}
+      develop: ${{ steps.source.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v6
+        id: source
+        with:
+          ref: develop
+          persist-credentials: false
+      - name: Read minimum and locked versions
+        id: versions
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, tomllib
+          from pathlib import Path
+          print("minimum=" + json.loads(Path("hacs.json").read_text())["homeassistant"])
+          packages = tomllib.loads(Path("uv.lock").read_text())["package"]
+          print("locked=" + next(p["version"] for p in packages if p["name"] == "homeassistant"))
+          PY
+      - name: Pin HA stable and the comparison commits once
+        id: plan
+        uses: actions/github-script@v8
+        env:
+          DEVELOP: ${{ steps.source.outputs.commit }}
+          MINIMUM: ${{ steps.versions.outputs.minimum }}
+          LOCKED: ${{ steps.versions.outputs.locked }}
+          CANDIDATE: ${{ inputs.candidate_sha }}
+        with:
+          retries: 2
+          script: |
+            const { DEVELOP, MINIMUM, LOCKED, CANDIDATE } = process.env;
+            const { repos } = github.rest;
+            const stable = await repos.getLatestRelease({owner: 'home-assistant', repo: 'core'});
+            const latest = stable.data.tag_name;
+            if (![MINIMUM, LOCKED, latest].every(v => /^\d{4}\.\d+\.\d+$/.test(v))) {
+              throw Error('Expected three stable HA versions');
+            }
+            const include = [
+              { name: 'Minimum', mode: 'minimum', sha: DEVELOP, ha: MINIMUM },
+              { name: 'Locked', mode: 'locked', sha: DEVELOP, ha: LOCKED },
+              { name: 'Latest / develop', mode: 'latest', sha: DEVELOP, ha: latest },
+            ];
+            const release = await repos.getLatestRelease(context.repo).catch(error => {
+              if (error.status !== 404) throw error;
+              return null;
+            });
+            let ref = release?.data.tag_name;
+            if (!release && CANDIDATE) {
+              if (!/^[a-f0-9]{40}$/.test(CANDIDATE)) throw Error('Expected a full candidate SHA');
+              ref = CANDIDATE;
+            }
+            const baseline = ref && (await repos.getCommit({...context.repo, ref})).data.sha;
+            if (baseline && baseline !== DEVELOP) {
+              const name = release ? 'Latest / stable' : 'Latest / candidate';
+              include.push({ name, mode: 'latest', sha: baseline, ha: latest });
+            }
+            await core.summary.addHeading('HA compatibility')
+              .addRaw(`Latest HA ${latest}. Develop commit: ${DEVELOP}.\n\n`)
+              .addRaw(release ? `Own stable release commit: ${baseline}.\n\n`
+                : `No own stable release. Candidate commit: ${baseline || DEVELOP}.\n\n`)
+              .addRaw(include.length === 3 ? 'No distinct comparison commit is available.' : '')
+              .write();
+            return {include};
+
+  check:
+    needs: plan
+    name: "${{ matrix.name }} · HA ${{ matrix.ha }}"
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      HA_VERSION: ${{ matrix.ha }}
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      # Use the same probe on both commits, even if the release predates it.
+      - uses: actions/checkout@v6
+        if: matrix.sha != needs.plan.outputs.develop
+        with:
+          ref: ${{ needs.plan.outputs.develop }}
+          persist-credentials: false
+          path: .probe
+          sparse-checkout: script/ha_smoke.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+      - name: Check for the matching pytest plugin
+        if: matrix.mode == 'latest'
+        id: plugin
+        run: |
+          status=$(curl --silent --show-error --retry 2 -o "$RUNNER_TEMP/plugin.json" \
+            -w '%{http_code}' "https://pypi.org/pypi/pytest-homeassistant/$HA_VERSION/json")
+          if [[ $status == 404 ]] || { [[ $status == 200 ]] && jq -e '.urls | all(.yanked)' "$RUNNER_TEMP/plugin.json"; }; then
+            echo "missing=true" >> "$GITHUB_OUTPUT"
+            echo "::error::No usable pytest-homeassistant==$HA_VERSION release"
+            exit 1
+          fi
+          [[ $status == 200 ]]
+      - name: Install in a fresh environment
+        id: install
+        run: |
+          if [[ $MODE == locked ]]; then
+            uv sync --locked --dev --all-extras
+          else
+            uv venv --python 3.14 .venv
+            jq -r '.requirements[]' custom_components/ttlock/manifest.json > "$RUNNER_TEMP/requirements.txt"
+            if [[ $MODE == latest ]]; then
+              python - <<'PY' >> "$RUNNER_TEMP/requirements.txt"
+          import tomllib
+          from pathlib import Path
+          dev = tomllib.loads(Path("pyproject.toml").read_text())["dependency-groups"]["dev"]
+          for dep in dev:
+              if not dep.startswith(("pytest-homeassistant", "ty", "ruff")):
+                  print(dep)
+          PY
+              echo "pytest-homeassistant==$HA_VERSION" >> "$RUNNER_TEMP/requirements.txt"
+            fi
+            uv pip install --python .venv/bin/python "homeassistant==$HA_VERSION" -r "$RUNNER_TEMP/requirements.txt"
+          fi
+          .venv/bin/python -I - <<'PY'
+          import os
+          from importlib.metadata import version
+          assert version("homeassistant") == os.environ["HA_VERSION"]
+          if os.environ["MODE"] != "minimum":
+              assert version("pytest-homeassistant") == os.environ["HA_VERSION"]
+          PY
+          git diff --exit-code -- uv.lock pyproject.toml
+      - name: Load in empty HA and check services and login form without submitting
+        id: smoke
+        run: |
+          probe=script/ha_smoke.py
+          if [[ -f .probe/$probe ]]; then probe=.probe/$probe; fi
+          .venv/bin/python -I "$probe"
+      - name: Run all mock tests
+        id: tests
+        if: "!cancelled() && steps.install.outcome == 'success' && matrix.mode != 'minimum'"
+        run: .venv/bin/python -m pytest -q --timeout=15 --junitxml="$RUNNER_TEMP/tests.xml" tests
+      - name: Report results
+        if: always()
+        env:
+          CHECK_NAME: ${{ matrix.name }}
+          REVISION: ${{ matrix.sha }}
+          PLUGIN: ${{ steps.plugin.outcome }}
+          MISSING: ${{ steps.plugin.outputs.missing }}
+          INSTALL: ${{ steps.install.outcome }}
+          SMOKE: ${{ steps.smoke.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+        run: |
+          {
+            echo "### $CHECK_NAME · HA $HA_VERSION"
+            echo "$REVISION"
+            echo
+            echo "- Scope: clean install, integration load, service and login form (no login)"
+            if [[ $MODE != minimum ]]; then echo "- Scope: full mock test suite"; fi
+            if [[ $MISSING == true ]]; then
+              echo "- Blocked: matching pytest-homeassistant package unavailable"
+            elif [[ $PLUGIN == failure ]]; then
+              echo "- Blocked: package registry lookup failed"
+            elif [[ $INSTALL == failure ]]; then
+              echo "- Blocked: dependency installation or version verification failed"
+            elif [[ $INSTALL != success ]]; then
+              echo "- Blocked: runner setup or checkout incomplete"
+            else
+              echo "- Integration load and form: $SMOKE"
+              if [[ $TESTS == failure ]] && grep -qE 'AssertionError|message="assert ' "$RUNNER_TEMP/tests.xml"; then
+                echo "- Test assertion failure (see pytest output)"
+              elif [[ $MODE != minimum ]]; then
+                echo "- Pytest: $TESTS (see pytest output for collection or execution errors)"
+              fi
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

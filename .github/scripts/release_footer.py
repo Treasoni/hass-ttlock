@@ -12,7 +12,7 @@ import re
 import sys
 
 FOOTER_TEMPLATE = Path(__file__).parent.parent / "release-footer.md"
-MAINTAINER = "jbergler"
+MAINTAINER = "treasoni"
 NOT_THANKED = {MAINTAINER, "copilot", "dependabot", "renovate", "github-actions"}
 START = "<!-- support:start -->"
 END = "<!-- support:end -->"
@@ -68,7 +68,9 @@ def apply_footer(body: str, footer: str) -> str:
 
 def main() -> None:
     """Rewrite the body read on stdin."""
-    sys.stdout.write(apply_footer(sys.stdin.read(), FOOTER_TEMPLATE.read_text()))
+    sys.stdout.write(
+        apply_footer(sys.stdin.read(), FOOTER_TEMPLATE.read_text(encoding="utf-8"))
+    )
 
 
 if __name__ == "__main__":

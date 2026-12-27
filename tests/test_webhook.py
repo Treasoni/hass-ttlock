@@ -17,6 +17,7 @@ from custom_components.ttlock.const import (
     DOMAIN,
     SIGNAL_NEW_DATA,
 )
+from custom_components.ttlock.coordinator import LockUpdateCoordinator
 from custom_components.ttlock.webhook import WebhookHandler
 from homeassistant.const import CONF_WEBHOOK_ID, EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, HomeAssistant
@@ -72,6 +73,44 @@ def handler(hass: HomeAssistant, entry: MockConfigEntry) -> WebhookHandler:
 
 
 class TestHandleWebhook:
+    async def test_duplicate_and_delayed_records_reconcile_on_next_poll(
+        self,
+        hass: HomeAssistant,
+        handler: WebhookHandler,
+        coordinator: LockUpdateCoordinator,
+        mock_api_responses,
+    ):
+        """Replayed notifications must not prevent the next authoritative read."""
+        mock_api_responses("default")  # Cloud state is unlocked.
+        await coordinator.async_refresh()
+        coordinator.data.auto_lock_seconds = -1
+        coordinator.data.locked = True
+        newer = {
+            **WEBHOOK_UNLOCK_10AM_UTC,
+            "username": "example-operator",
+            "lockDate": int(WEBHOOK_LOCK_10AM_UTC["lockDate"]) + 60_000,
+            "serverDate": int(WEBHOOK_LOCK_10AM_UTC["serverDate"]) + 60_000,
+        }
+        unsubscribe = coordinator.async_start_webhook_tracking()
+        try:
+            duplicate = _request(MultiDict({"records": json.dumps([newer, newer])}))
+            await handler.handle_webhook(hass, "wh-id", duplicate)
+            await hass.async_block_till_done()
+            assert coordinator.data.locked is False
+            assert coordinator.data.last_user == "example-operator"
+
+            # A gateway can upload an older lock event after an unlock.
+            delayed = _request(
+                MultiDict({"records": json.dumps([WEBHOOK_LOCK_10AM_UTC])})
+            )
+            await handler.handle_webhook(hass, "wh-id", delayed)
+            await hass.async_block_till_done()
+            await coordinator.async_refresh()
+            assert coordinator.last_update_success
+            assert coordinator.data.locked is False
+        finally:
+            unsubscribe()
+
     async def test_dispatches_parsed_event_for_each_record(
         self, hass: HomeAssistant, handler: WebhookHandler
     ):

@@ -1,45 +1,30 @@
 ---
-name: Issue
-about: Report a bug
+name: Bug report / 报告问题
+about: Report a reproducible problem using sanitized details / 请仅提供脱敏信息
 title: ""
 labels: ""
-assignees: jbergler
+assignees: ""
 ---
 
-<!---
-Bug reports which do not follow this template will be closed.
-
-Please keep every heading below (the lines starting with ## or ###) exactly
-as they are — only replace the placeholder text underneath each one. This
-issue is checked automatically against these headings; removing one (even
-if you've answered the question) will get the issue auto-closed.
--->
+<!-- Public issue. Never include raw diagnostics, logs, account names, tokens, callback
+URLs, device identifiers, lock activity, access codes, or screenshots containing them.
+请勿上传原始诊断、日志、账号、密钥、回调地址、设备标识、门锁记录或密码。 -->
 
 ## Describe the bug
 
-A clear and concise description of what the bug is.
+What happened? 请简述现象。
 
 ### To Reproduce
 
-Steps to reproduce the behavior:
-
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+List the steps. Use fictional data. 请用虚构数据描述复现步骤。
 
 ### Expected behavior
 
-A clear and concise description of what you expected to happen.
+What did you expect? 预期结果是什么？
 
 ## Required information
 
-<!---
-Note: if this information is not provided, the issue will likely be closed without investigation as I am unable to make progress.
--->
-
-Please provide:
-
-- If this bug is about a specific lock: that lock's diagnostics. Go to the lock's device page (Settings → Devices & services → TTLock → click the lock) and use the three-dot menu → **Download diagnostics**. This automatically includes that lock's recent raw traffic — you do **not** need to enable debug logging first.
-- If this bug isn't tied to one lock (e.g. setup, login, or config flow problems), download the whole integration's diagnostics instead: Settings → Devices & services → TTLock → the three-dot menu on the integration card → **Download diagnostics**.
-- Only if the download above doesn't show the traffic around when the bug happened (for example, Home Assistant has restarted since): enable debug logging, reproduce the issue, and attach the resulting logs. See https://www.home-assistant.io/docs/configuration/troubleshooting/#enabling-debug-logging.
+- Home Assistant version / HA 版本
+- Integration version or commit / 集成版本或提交号
+- Installation source, region and connection type / 安装来源、区域和联网方式
+- Action name and sanitized error code / 动作名称和脱敏后的错误码
