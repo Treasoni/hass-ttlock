@@ -1,6 +1,7 @@
 name: Lint & Test
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [develop, base, sensor]
@@ -33,6 +34,9 @@ jobs:
   test:
     runs-on: "ubuntu-latest"
     name: "Tests (Python ${{ matrix.python-version }})"
+    env:
+      # Forks still produce local coverage and JUnit reports without Codecov.
+      UPLOAD_CODECOV: ${{ !github.event.repository.fork || secrets.CODECOV_TOKEN != '' }}
     strategy:
       matrix:
         python-version: ["3.14"]
@@ -50,23 +54,24 @@ jobs:
       - name: Run tests
         run: |
           uv run pytest \
-            -qq \
+            -q \
             --timeout=9 \
             --durations=10 \
             -n auto \
             --cov \
+            --cov-report=term \
             --cov-report=xml \
             -o console_output_style=count \
             -p no:sugar \
             --junitxml=junit.xml -o junit_family=legacy \
             tests
       - name: Upload coverage reports to Codecov
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.UPLOAD_CODECOV == 'true' }}
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
       - name: Upload test results to Codecov
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.UPLOAD_CODECOV == 'true' }}
         uses: codecov/test-results-action@v1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
