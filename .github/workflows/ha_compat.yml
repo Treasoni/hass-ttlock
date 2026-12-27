@@ -1,6 +1,11 @@
 name: HA compatibility
 
 on:
+  push:
+    branches: [develop]
+    paths:
+      - .github/workflows/ha_compat.yml
+      - script/ha_smoke.py
   schedule:
     - cron: "27 4 * * 1"
   workflow_dispatch:
@@ -141,7 +146,8 @@ jobs:
               if not dep.startswith(("pytest-homeassistant", "ty", "ruff")):
                   print(dep)
           PY
-              echo "pytest-homeassistant==$HA_VERSION" >> "$RUNNER_TEMP/requirements.txt"
+              # The plugin's session fixture expects HA's exact Bluetooth stack.
+              echo "pytest-homeassistant[bluetooth]==$HA_VERSION" >> "$RUNNER_TEMP/requirements.txt"
             fi
             uv pip install --python .venv/bin/python "homeassistant==$HA_VERSION" -r "$RUNNER_TEMP/requirements.txt"
           fi
@@ -151,6 +157,7 @@ jobs:
           assert version("homeassistant") == os.environ["HA_VERSION"]
           if os.environ["MODE"] != "minimum":
               assert version("pytest-homeassistant") == os.environ["HA_VERSION"]
+              print("Bluetooth test dependency: habluetooth==" + version("habluetooth"))
           PY
           git diff --exit-code -- uv.lock pyproject.toml
       - name: Load in empty HA and check services and login form without submitting

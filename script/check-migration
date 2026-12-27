@@ -1,11 +1,26 @@
 #!/usr/bin/env bash
-# Exercise the actual packaged integration between two runs of the original.
+# Exercise the exact release ZIPs in separate HA instances with synthetic data.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-original=7aa521fb8a4f46f065e5892b5fff1659bdc54a1c  # upstream v0.18.1
-python="$PWD/.venv/bin/python"
+root=$PWD
+python="$root/.venv/bin/python"
+version=${1:-0.19.0}
+"$python" .github/scripts/build_release.py --verify-only -- "$version"
+
+# Replace this baseline with our last verified stable asset after the first release.
+original=v0.18.1
+sha256=a7ff97b88ac103dd8bf5a957daf2a5016a5dac9e5b127296750f0272666352a3
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
+if [[ -n "${TTLOCK_BASELINE_ZIP:-}" ]]; then
+  cp -- "$TTLOCK_BASELINE_ZIP" "$work/baseline.zip"
+else
+  curl --fail --location --silent --show-error --proto '=https' --retry 2 --max-time 90 \
+    "https://github.com/jbergler/hass-ttlock/releases/download/$original/ttlock.zip" \
+    -o "$work/baseline.zip"
+fi
+printf '%s  %s\n' "$sha256" "$work/baseline.zip" | sha256sum --check
+
 export MIGRATION_STATE="$work"
 for stage in original candidate rollback; do
   echo "Testing migration stage: $stage"
@@ -13,9 +28,13 @@ for stage in original candidate rollback; do
   mkdir -p "$target/custom_components/ttlock"
   cp -R tests pyproject.toml "$target/"
   if [[ "$stage" == candidate ]]; then
+    export MIGRATION_VERSION="${version#v}"
     unzip -q dist/ttlock.zip -d "$target/custom_components/ttlock"
+    # First check a clean install of this exact package without an existing entry.
+    (cd "$target" && "$python" -I "$root/script/ha_smoke.py")
   else
-    git archive "$original" custom_components/ttlock | tar -x -C "$target"
+    export MIGRATION_VERSION="$original"
+    unzip -q "$work/baseline.zip" -d "$target/custom_components/ttlock"
   fi
   (cd "$target" && MIGRATION_STAGE="$stage" "$python" -m pytest -q tests/migration_scenario.py)
 done

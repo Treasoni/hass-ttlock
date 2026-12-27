@@ -1,6 +1,11 @@
 name: Semgrep
 on:
   pull_request:
+  push:
+    branches: [develop, main]
+    paths:
+      - custom_components/ttlock/**
+      - .github/workflows/semgrep.yaml
   workflow_dispatch:
   schedule:
     - cron: "17 0 * * *"

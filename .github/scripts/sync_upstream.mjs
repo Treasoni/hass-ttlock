@@ -132,18 +132,31 @@ function push(dir, { commit, previous }) {
   });
 }
 
-function openPR({ incoming }) {
-  return api([`repos/${repo}/pulls`, "--method", "POST", "--input", "-"], JSON.stringify({
+// Branch links stay current as the PR grows. Never interpolate upstream file
+// names, commit messages or authors into Markdown or overwrite reviewer notes.
+function pullRequest() {
+  const url = `https://github.com/${repo}`;
+  const compare = `${url}/compare/${base}...${branch}`;
+  return {
     title: "Sync upstream develop",
     head: branch,
     base,
     body: [
-      "Merge jbergler/hass-ttlock:develop into our develop branch after manual review.",
-      "The weekly sync retains local commits. Inspect the current diff and the latest sync run before merging.",
-      "Use a merge commit to preserve upstream history. No release is created.",
-      `Initial upstream revision: https://github.com/jbergler/hass-ttlock/commit/${incoming}`,
-    ].join("\n\n"),
-  }));
+      "Sync `jbergler/hass-ttlock:develop` into `develop`, retaining local changes.",
+      "",
+      `[Incoming commits and local edits](${compare}) · [Changed files and diff](${compare}.diff)`,
+      "",
+      "### Review the current PR head before merging",
+      `- [ ] Find the [sync run](${url}/actions/workflows/sync_upstream.yml) whose candidate SHA matches this PR head. Confirm \`script/check\` passed (lint, types and tests).`,
+      "- [ ] Check the diff for changes to local features, credentials, lock commands and migration or rollback behavior.",
+      "- [ ] Record any outstanding device checks and resolve review comments. Recheck after each update.",
+      "- [ ] Merge manually with a merge commit to preserve upstream history. This PR does not publish a release.",
+    ].join("\n"),
+  };
+}
+
+function openPR(details) {
+  return api([`repos/${repo}/pulls`, "--method", "POST", "--input", "-"], JSON.stringify(details));
 }
 
 export function propose(dir, candidate, remote = { latestPR, push, openPR }) {
@@ -162,7 +175,7 @@ export function propose(dir, candidate, remote = { latestPR, push, openPR }) {
   }
   if (previous && !includes(dir, commit, previous)) throw new Error("Refusing to drop local work.");
   if (previous !== commit) remote.push(dir, candidate);
-  return active ? pr.number : remote.openPR(candidate).number;
+  return active ? pr.number : remote.openPR(pullRequest()).number;
 }
 
 function report(text) {

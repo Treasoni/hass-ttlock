@@ -78,7 +78,15 @@ test("no changes, independent rebuild, stale tips and branch reuse", t => {
       git(own, ["update-ref", `refs/heads/${branch}`, commit]);
       pushed++;
     },
-    openPR: () => {
+    openPR: ({ body, base, head }) => {
+      assert.equal(base, "develop");
+      assert.equal(head, branch);
+      const compare = `https://github.com/Treasoni/hass-ttlock/compare/develop...${branch}`;
+      assert.ok(body.includes(`](${compare})`));
+      assert.ok(body.includes(`](${compare}.diff)`));
+      assert.ok(body.includes("/actions/workflows/sync_upstream.yml"));
+      assert.match(body, /- \[ \].*candidate SHA.*script\/check/);
+      assert.doesNotMatch(body, /[0-9a-f]{40}|@/);
       opened++;
       return { number: 42 };
     },
@@ -88,6 +96,7 @@ test("no changes, independent rebuild, stale tips and branch reuse", t => {
   pr = {
     state: "open", number: 42, base: { ref: "develop", sha: target },
     head: { sha: manual, repo: { full_name: "Treasoni/hass-ttlock" } },
+    body: "Manual review notes",
   };
   const unchanged = plan();
   assert.equal(unchanged.candidate.commit, manual);
@@ -102,6 +111,7 @@ test("no changes, independent rebuild, stale tips and branch reuse", t => {
   assert.throws(() => propose(next.dir, next.candidate, remote), /auto-merge/);
   pr.auto_merge = null;
   assert.equal(propose(next.dir, next.candidate, remote), 42);
+  assert.equal(pr.body, "Manual review notes");
   assert.equal(opened, 1);
   assert.equal(pushed, 2);
   const tip = next.candidate.commit;
