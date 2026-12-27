@@ -6,6 +6,11 @@ on:
     paths:
       - .github/workflows/ha_compat.yml
       - script/ha_smoke.py
+      - custom_components/ttlock/**
+      - tests/**
+      - pyproject.toml
+      - uv.lock
+      - hacs.json
   schedule:
     - cron: "27 4 * * 1"
   workflow_dispatch:

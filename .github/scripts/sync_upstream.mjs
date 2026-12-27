@@ -134,7 +134,7 @@ function push(dir, { commit, previous }) {
 
 // Branch links stay current as the PR grows. Never interpolate upstream file
 // names, commit messages or authors into Markdown or overwrite reviewer notes.
-function pullRequest() {
+function reviewDetails() {
   const url = `https://github.com/${repo}`;
   const compare = `${url}/compare/${base}...${branch}`;
   return {
@@ -175,7 +175,7 @@ export function propose(dir, candidate, remote = { latestPR, push, openPR }) {
   }
   if (previous && !includes(dir, commit, previous)) throw new Error("Refusing to drop local work.");
   if (previous !== commit) remote.push(dir, candidate);
-  return active ? pr.number : remote.openPR(pullRequest()).number;
+  return active ? pr.number : remote.openPR(reviewDetails()).number;
 }
 
 function report(text) {

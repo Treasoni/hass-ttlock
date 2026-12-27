@@ -12,7 +12,7 @@ the webhook path in favor of "just poll faster."
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import contextmanager, suppress
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -845,8 +845,12 @@ class LockUpdateCoordinator(DataUpdateCoordinator[LockState]):
         """
         if self.last_update_success and self.config_entry is not None:
             registry = dr.async_get(self.hass)
+            # HA 2026.10 returns a mapping. Newer releases provide a dataclass
+            # whose as_dict() omits unset fields when updating the registry.
+            info = self.device_info
+            fields = info if isinstance(info, Mapping) else info.as_dict()
             registry.async_get_or_create(
-                config_entry_id=self.config_entry.entry_id, **self.device_info
+                config_entry_id=self.config_entry.entry_id, **fields
             )
 
     @callback
@@ -1006,7 +1010,10 @@ class LockUpdateCoordinator(DataUpdateCoordinator[LockState]):
                 (DOMAIN, best_gateway.mac), self.config_entry.entry_id
             )
             if gateway is not None:
-                info["via_device_id"] = gateway.id
+                if isinstance(info, dict):  # HA 2026.10
+                    info["via_device_id"] = gateway.id
+                else:
+                    info.via_device_id = gateway.id
         return info
 
     @property

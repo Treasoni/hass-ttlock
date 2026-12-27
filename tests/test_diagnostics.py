@@ -243,7 +243,7 @@ async def _refresh_captured_lock(hass: HomeAssistant) -> tuple[dict, dict]:
 
         device_registry = dr.async_get(hass)
         device = device_registry.async_get_or_create(
-            config_entry_id=config_entry.entry_id, **coordinator.device_info
+            config_entry_id=config_entry.entry_id, **coordinator.device_info.as_dict()
         )
 
         diagnostics = await async_get_config_entry_diagnostics(hass, config_entry)

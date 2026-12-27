@@ -905,7 +905,7 @@ class TestLockUpdateCoordinator:
             mock_api_responses("default")
             await coordinator.async_refresh()
 
-            info = dict(coordinator.device_info)
+            info = coordinator.device_info.as_dict()
             assert coordinator.config_entry is not None
             registry = dr.async_get(hass)
             gateway = registry.async_get_or_create(
@@ -972,18 +972,27 @@ class TestLockUpdateCoordinator:
 
             assert coordinator.data.best_gateway is not None
             assert coordinator.data.best_gateway.name == "Strong"
-            assert coordinator.device_info["via_device_id"] == gateway.id
+            assert coordinator.device_info.via_device_id == gateway.id
 
+        @pytest.mark.parametrize(
+            "legacy_info", [False, True], ids=["native", "ha-2026.10"]
+        )
         async def test_refresh_links_lock_device_to_gateway_by_id(
             self,
             hass,
             coordinator: LockUpdateCoordinator,
             mock_api_responses,
             monkeypatch,
+            legacy_info,
         ):
             """_async_refresh_finished links the lock's device to the gateway
             via via_device_id (resolved ourselves), not the deprecated
             `via_device` identifier tuple removed in HA 2027.8.0."""
+            if legacy_info:
+                # The minimum supported version constructs a plain TypedDict.
+                monkeypatch.setattr(
+                    "custom_components.ttlock.coordinator.DeviceInfo", dict
+                )
             mock_api_responses("default")
 
             assert coordinator.config_entry is not None
@@ -1093,7 +1102,7 @@ class TestLockUpdateCoordinator:
             await coordinator.async_refresh()
 
             assert coordinator.data.best_gateway is None
-            assert "via_device_id" not in coordinator.device_info
+            assert "via_device_id" not in coordinator.device_info.as_dict()
 
         async def test_wifi_only_lock_never_fetches_gateways(
             self, hass, api, mock_api_responses, monkeypatch
