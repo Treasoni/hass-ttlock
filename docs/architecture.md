@@ -9,13 +9,13 @@ The integration talks to TTLock two ways:
 - **Cloud REST** — every call goes through `TTLockApi` in `api.py` (see its module docstring for auth and per-request quirks). Locks reach the cloud via a paired TTLock gateway or the lock's own WiFi radio. Full API reference: `docs/ttlock-cloud-api/` (mirrored from https://euopen.ttlock.com/document).
 - **Local Bluetooth** — `ble.py` + `ble_protocol.py` talk to a lock directly via Home Assistant's `homeassistant.components.bluetooth`, for state reads only. See `docs/adr/0003-local-ble-transport.md` for what the radio can and can't do.
 
-**EU region only.** The cloud URL is hardcoded to `https://euapi.ttlock.com` — there is no multi-region support.
+**Cloud region.** The config flow selects the EU/International or China endpoints defined in [`const.py`](../custom_components/ttlock/const.py). Each entry keeps its region for API calls and token refresh. Older entries without a region use EU/International.
 
 ## State propagation
 
 State reaches HA three ways, merged by `LockUpdateCoordinator`:
 
-1. **Polling** — `coordinator.py`, 15-minute interval. Each poll also fetches `lock/detail`, passage mode, and the gateway list, not just lock state.
+1. **Polling** — by default, `coordinator.py` checks lock state every 30 minutes and refreshes details such as battery level and passage mode every 6 hours. Both intervals are configurable. The separate gateway coordinator checks gateway status every 15 minutes.
 2. **Webhook push** — `webhook.py`, near-real-time. See its module docstring.
 3. **Local Bluetooth read** — serves the poll's state check when the lock is in range, and runs a 5-minute local refresh for locks the cloud cannot reach.
 

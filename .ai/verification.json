@@ -1,0 +1,8 @@
+{
+  "checks": [
+    {"name": "format", "command": ["uv", "run", "--locked", "ruff", "format", "--check", "."]},
+    {"name": "lint", "command": ["uv", "run", "--locked", "ruff", "check", "."]},
+    {"name": "types", "command": ["uv", "run", "--locked", "ty", "check"]},
+    {"name": "tests", "command": ["uv", "run", "--locked", "pytest"]}
+  ]
+}

@@ -1,5 +1,13 @@
 # hass-ttlock
 
+**[中文教程 · 在 Home Assistant 中接入通通锁云服务](docs/guide-zh-CN.md)**
+
+使用 Docker 部署 Home Assistant 的用户，可以从这里开始。教程涵盖中国区开发者应用申请、网关配置、手动安装、远程开关锁、仪表盘和 `-4043` 排障。
+
+本仓库为 `Treasoni/hass-ttlock`。要安装此版本，请按中文教程复制 `custom_components/ttlock`。下方版本徽章和 HACS 链接对应上游 `jbergler/hass-ttlock`。
+
+## About this integration
+
 Home Assistant integration for TTLock-based locks. It uses the TTLock cloud for setup and control, and can read lock state directly over Bluetooth.
 
 [<img src="https://img.shields.io/github/v/release/jbergler/hass-ttlock?style=for-the-badge" />](https://github.com/jbergler/hass-ttlock/releases/latest)
@@ -56,7 +64,7 @@ Accounts, Developer applications, and locks are not shared between these clouds.
 
 1. Open the Developer portal for your region and create an account.
 2. Register an application. Approval can take a few days.
-3. Install this integration [through HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=jbergler&repository=hass-ttlock&category=integration), then restart Home Assistant.
+3. To install this fork, copy `custom_components/ttlock` into the `custom_components` folder of your Home Assistant configuration directory. Alternatively, install the [upstream project through HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=jbergler&repository=hass-ttlock&category=integration). Choose one version and restart Home Assistant.
 4. [Add the TTLock integration](https://my.home-assistant.io/redirect/config_flow_start/?domain=ttlock).
 5. Enter the Client ID and Client Secret from your Developer application.
 6. Choose your region, then enter the username and password from the TTLock mobile app. Do not use your Developer portal login here.
@@ -197,6 +205,8 @@ Before opening an issue:
 Diagnostics include recent TTLock traffic and connection details. You do not need to turn on debug logging first.
 
 ## Development
+
+For contributors using Codex or Claude Code, see the [project setup guide](docs/ai/overview.md). These tools are optional for Home Assistant users.
 
 TTLock Cloud API documentation:
 

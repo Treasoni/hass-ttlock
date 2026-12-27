@@ -1,0 +1,24 @@
+# 当前开发进度
+
+## 已完成
+
+T-01 已完成共享配置的预览、同步和复核。保留原有项目规则，接入 Codex 和 Claude Code，补充本机资料忽略规则及[中文云端接入教程](../guide-zh-CN.md)。未修改集成运行代码。
+
+## 正在进行
+
+[任务表](tasks.md)中暂无进行中的任务。
+
+## 验证记录
+
+- **配置。** T-01 的 `python3 .ai/agent.py doctor`、`sync --offline` 和 `check --offline` 通过。仅复制 Git 可见文件到临时目录后，两个客户端的本机设置均可重新生成，共享文件无变化。
+- **隐私。** 用 `git check-ignore --no-index --stdin` 验证凭据、诊断、学习记录和客户端设置被忽略，通用配置与示例可跟踪。检查已跟踪文件及新增内容，未发现本机路径、私人对话链接或真实凭据。
+- **教程。** 已核对相对链接、区域选项、轮询默认值和实体动作。Bash 示例通过语法检查，YAML 示例可解析。未连接实际门锁或部署 Home Assistant。
+- **项目检查。** `script/check` 和 `python3 .ai/agent.py verify` 均通过 Ruff 格式、Lint 和 ty 检查。pytest 在收集用例前因缺少 `fcntl` 停止。
+
+## 当前问题
+
+原生 Windows 无法完成 Home Assistant 测试，详见[已知问题](issues.md)。
+
+## 下一步
+
+发起或更新合并请求前，在 Linux 环境运行 `script/check`，确认全套检查通过。

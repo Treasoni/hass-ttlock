@@ -1,3 +1,5 @@
+# Template-managed scripts are validated by .ai/agent.py check.
+exclude: ^\.ai/
 repos:
   - repo: https://github.com/charliermarsh/ruff-pre-commit
     rev: v0.17.5
