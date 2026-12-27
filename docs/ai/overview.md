@@ -20,6 +20,12 @@ python3 .ai/agent.py check
 
 首次同步可能下载并校验 Rulesync。检查通过后重载客户端。后续修改共享规则时先用 `python3 .ai/agent.py preview` 查看差异。具体流程见[同步指南](../../.ai/guides/sync.md)、[任务表](tasks.md)和[进度](progress.md)。
 
+## 在 GitHub 上手动运行检查
+
+打开 [Actions → Lint & Test](https://github.com/Treasoni/hass-ttlock/actions/workflows/lint_test.yml)，选择 **Run workflow**，确认分支为 `develop` 或要验证的其他分支，再点击 **Run workflow**。手动和推送触发使用同一套检查。
+
+在运行详情中核对提交号，以及 pre-commit、HACS、Hassfest 和 Tests 四项结果。打开 **Tests (Python 3.14) → Run tests**，在日志末尾查看通过数量和覆盖率。未配置 Codecov 令牌的 Fork 仍会运行完整测试并计算覆盖率，跳过向 Codecov 上传报告的步骤。
+
 ## 提交前检查
 
 共享规则放在 `.ai/`，本地笔记放在 `private/`。会话启动时会读取 `.learnings/`，请勿写入凭据。Home Assistant 运行数据和真实诊断包应保存在仓库外。文档、示例和截图不得包含账号、密钥、回调地址、门锁标识或开门记录。

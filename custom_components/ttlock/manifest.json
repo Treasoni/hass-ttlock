@@ -2,6 +2,7 @@
   "domain": "ttlock",
   "name": "TTLock",
   "after_dependencies": ["bluetooth", "cloud"],
+  "categories": ["security_safety.locks_access"],
   "codeowners": ["@jbergler"],
   "config_flow": true,
   "dependencies": [
