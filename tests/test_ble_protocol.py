@@ -323,19 +323,17 @@ class TestFrameDecoding:
         with pytest.raises(ChecksumError):
             Frame.decode(bytes(tampered))
 
-    def test_the_frame_that_failed_comes_with_the_complaint(self, raw):
-        """Two readings of a CRC failure, and only the bytes separate them.
-
-        Hardware produced one that passed the magic, the terminator and the
-        declared length - so not a byte corrupted in flight, which would have
-        broken the alignment as well. The header in the reported frame says
-        whether the assembler cut in the wrong place.
-        """
+    def test_checksum_error_reports_lengths_without_frame_data(self, raw):
+        """Preserve framing diagnostics without leaking a Bluetooth payload."""
         tampered = bytearray(raw)
         tampered[HEADER_LENGTH] ^= 0xFF
 
-        with pytest.raises(ChecksumError, match=bytes(tampered).hex()):
+        with pytest.raises(ChecksumError, match=f"{len(raw)}-byte frame") as error:
             Frame.decode(bytes(tampered))
+        assert bytes(tampered).hex() not in str(error.value)
+        assert tampered[HEADER_LENGTH : HEADER_LENGTH + raw[11]].hex() not in str(
+            error.value
+        )
 
     def test_a_corrupted_header_is_caught_by_the_crc(self, raw):
         tampered = bytearray(raw)

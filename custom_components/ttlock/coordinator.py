@@ -618,6 +618,10 @@ class LockUpdateCoordinator(DataUpdateCoordinator[LockState]):
             _LOGGER.debug("Local state read for lock %s failed: %s", self.lock_id, err)
             self._ble_verified_at = None
             return None
+        if status.locked is None:
+            # A partial reply cannot verify the bolt or extend local reachability.
+            self._ble_verified_at = None
+            return None
         self._ble_verified_at = dt_util.utcnow()
         return status
 

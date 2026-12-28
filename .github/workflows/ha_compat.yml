@@ -2,7 +2,7 @@ name: HA compatibility
 
 on:
   push:
-    branches: [develop]
+    branches: [develop, 'hotfix/**']
     paths:
       - .github/workflows/ha_compat.yml
       - script/ha_smoke.py
@@ -29,12 +29,12 @@ jobs:
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.plan.outputs.result }}
-      develop: ${{ steps.source.outputs.commit }}
+      revision: ${{ steps.source.outputs.commit }}
     steps:
       - uses: actions/checkout@v6
         id: source
         with:
-          ref: develop
+          ref: ${{ github.event_name == 'push' && github.sha || 'develop' }}
           persist-credentials: false
       - name: Read minimum and locked versions
         id: versions
@@ -50,14 +50,14 @@ jobs:
         id: plan
         uses: actions/github-script@v8
         env:
-          DEVELOP: ${{ steps.source.outputs.commit }}
+          REVISION: ${{ steps.source.outputs.commit }}
           MINIMUM: ${{ steps.versions.outputs.minimum }}
           LOCKED: ${{ steps.versions.outputs.locked }}
           CANDIDATE: ${{ inputs.candidate_sha }}
         with:
           retries: 2
           script: |
-            const { DEVELOP, MINIMUM, LOCKED, CANDIDATE } = process.env;
+            const { REVISION, MINIMUM, LOCKED, CANDIDATE } = process.env;
             const { repos } = github.rest;
             const stable = await repos.getLatestRelease({owner: 'home-assistant', repo: 'core'});
             const latest = stable.data.tag_name;
@@ -65,9 +65,9 @@ jobs:
               throw Error('Expected three stable HA versions');
             }
             const include = [
-              { name: 'Minimum', mode: 'minimum', sha: DEVELOP, ha: MINIMUM },
-              { name: 'Locked', mode: 'locked', sha: DEVELOP, ha: LOCKED },
-              { name: 'Latest / develop', mode: 'latest', sha: DEVELOP, ha: latest },
+              { name: 'Minimum', mode: 'minimum', sha: REVISION, ha: MINIMUM },
+              { name: 'Locked', mode: 'locked', sha: REVISION, ha: LOCKED },
+              { name: 'Latest / current', mode: 'latest', sha: REVISION, ha: latest },
             ];
             const release = await repos.getLatestRelease(context.repo).catch(error => {
               if (error.status !== 404) throw error;
@@ -79,14 +79,14 @@ jobs:
               ref = CANDIDATE;
             }
             const baseline = ref && (await repos.getCommit({...context.repo, ref})).data.sha;
-            if (baseline && baseline !== DEVELOP) {
+            if (baseline && baseline !== REVISION) {
               const name = release ? 'Latest / stable' : 'Latest / candidate';
               include.push({ name, mode: 'latest', sha: baseline, ha: latest });
             }
             await core.summary.addHeading('HA compatibility')
-              .addRaw(`Latest HA ${latest}. Develop commit: ${DEVELOP}.\n\n`)
+              .addRaw(`Latest HA ${latest}. Tested commit: ${REVISION}.\n\n`)
               .addRaw(release ? `Own stable release commit: ${baseline}.\n\n`
-                : `No own stable release. Candidate commit: ${baseline || DEVELOP}.\n\n`)
+                : `No own stable release. Candidate commit: ${baseline || REVISION}.\n\n`)
               .addRaw(include.length === 3 ? 'No distinct comparison commit is available.' : '')
               .write();
             return {include};
@@ -109,9 +109,9 @@ jobs:
           persist-credentials: false
       # Use the same probe on both commits, even if the release predates it.
       - uses: actions/checkout@v6
-        if: matrix.sha != needs.plan.outputs.develop
+        if: matrix.sha != needs.plan.outputs.revision
         with:
-          ref: ${{ needs.plan.outputs.develop }}
+          ref: ${{ needs.plan.outputs.revision }}
           persist-credentials: false
           path: .probe
           sparse-checkout: script/ha_smoke.py

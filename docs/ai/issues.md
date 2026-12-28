@@ -2,11 +2,13 @@
 
 ## 待验证
 
-**T-03 · 发布前审查。** [Semgrep](https://github.com/Treasoni/hass-ttlock/actions/runs/52117792174) 报告上游已有的本地蓝牙协议实现存在一项告警，未关闭或忽略该规则。保留审查事项，不将单元测试通过解释为整体验收完成。
-
-**T-03 · 实际环境。** 首次中国区现场验收、HACS 更新来源切换、首次定时执行和有更新时的线上 PR 仍待观察。国际区未接入真机。延迟到达的回调可能暂时影响显示，已有模拟用例核实下次轮询能够校正。
+**T-03 · 实际环境。** 原版已有中国区真机使用反馈。本仓库候选包的现场验收、Marketplace 和旧 HACS 更新来源切换、每周定时执行及有更新时的线上 PR 仍待观察。国际区未接入真机。延迟到达的回调可能暂时影响显示，已有模拟用例核实下次轮询能够校正。
 
 **T-01 · 原生 Windows 无法加载 Home Assistant 测试插件。** 运行 `uv run --locked pytest` 时，`homeassistant.runner` 导入 Unix 模块 `fcntl` 失败，尚未收集用例。完整测试需在 Linux 环境运行 `script/check`。不要跳过插件或关闭严格检查来掩盖此问题。
+
+## 已审查的兼容性例外
+
+**T-04 · 蓝牙读取。** [原始扫描](https://github.com/Treasoni/hass-ttlock/actions/runs/52238502087)的唯一告警对应设备既有协议。为保留兼容性，扫描仍报告该处，按[限定范围](../adr/0003-local-ble-transport.md#security-review-for-legacy-status-reads)单独计数。状态应答缺少消息认证，不能仅凭蓝牙读数做门禁决定。所有其他同级告警和扫描错误继续阻断。设备协议或实现变动时重新审查。
 
 ## 已处理
 

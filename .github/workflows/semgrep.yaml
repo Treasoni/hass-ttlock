@@ -2,10 +2,12 @@ name: Semgrep
 on:
   pull_request:
   push:
-    branches: [develop, main]
+    branches: [develop, main, 'hotfix/**']
     paths:
       - custom_components/ttlock/**
       - .github/workflows/semgrep.yaml
+      - .github/scripts/check_semgrep.py
+      - .github/scripts/test_check_semgrep.py
   workflow_dispatch:
   schedule:
     - cron: "17 0 * * *"
@@ -25,4 +27,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Scan Python without repository secrets
-        run: semgrep scan --config p/python --metrics=off --error --severity ERROR custom_components/ttlock
+        run: |
+          report="$RUNNER_TEMP/semgrep.json"
+          status=0
+          semgrep scan --config p/python --metrics=off --error --severity ERROR \
+            --strict --disable-nosem --json-output="$report" custom_components/ttlock || status=$?
+          # 1 means findings. Other failures must stop the job immediately.
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+          python3 .github/scripts/check_semgrep.py "$report" "$status"

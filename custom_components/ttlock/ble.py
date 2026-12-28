@@ -27,6 +27,7 @@ from .ble_protocol import (
     FrameAssembler,
     LockStatus,
     LockVersion,
+    Response,
 )
 
 if TYPE_CHECKING:
@@ -356,4 +357,11 @@ async def async_read_status(
     """
     async with async_command_session(hass, address, name, version, aes_key) as session:
         reply = await session.execute(Command.QUERY_LOCK_STATUS)
+    # Legacy status frames have no authenticated tag. Check the expected
+    # exchange before publishing any fields. Never log the response bytes.
+    if reply.version != version or reply.command != Command.RESPONSE:
+        raise BleError("Unexpected Bluetooth status frame")
+    response = Response.parse(reply.data)
+    if response.command != Command.QUERY_LOCK_STATUS or response.succeeded is not True:
+        raise BleError("Invalid or unsuccessful Bluetooth status response")
     return LockStatus.parse(reply.data)

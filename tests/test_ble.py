@@ -12,7 +12,7 @@ mock_gatt does the same for the connection: it answers establish_connection
 with a recorder that plays the lock's side of the GATT conversation.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
@@ -664,6 +664,16 @@ class TestAsyncReadStatus:
 
         assert (status.battery, status.locked, status.door_open) == (None, None, None)
 
+    async def test_rejects_a_different_protocol_version(
+        self, hass, mock_bluetooth, speaking_lock, lock_version, aes_key
+    ):
+        speaking_lock.version = replace(
+            lock_version, protocol_version=lock_version.protocol_version + 1
+        )
+        with pytest.raises(BleError, match="Unexpected Bluetooth status frame"):
+            await async_read_status(hass, LOCK_MAC, LOCK_NAME, lock_version, aes_key)
+        assert speaking_lock.gatt.disconnects == 1
+
 
 class TestCoordinatorBleRead:
     """The poll's fast tier: local when it can be, cloud otherwise.
@@ -746,6 +756,37 @@ class TestCoordinatorBleRead:
 
         assert coordinator.last_update_success
         assert coordinator.data.locked is False
+
+    @pytest.mark.parametrize(
+        ("command", "payload"),
+        [
+            (Command.SEARCH_DEVICE_FEATURE, STATUS_LOCKED),
+            (Command.RESPONSE, b"\x01" + STATUS_LOCKED[1:]),
+            (Command.RESPONSE, b"\x14\x00" + STATUS_LOCKED[2:]),
+            (Command.RESPONSE, b"\x14"),
+            (Command.RESPONSE, b"\x14\x01"),
+        ],
+        ids=["unrelated-frame", "wrong-echo", "failure", "no-result", "no-state"],
+    )
+    async def test_invalid_status_falls_back_without_extending_local_reachability(
+        self,
+        coordinator,
+        mock_api_responses,
+        in_range,
+        locked_locally,
+        aes_key,
+        command,
+        payload,
+    ):
+        mock_api_responses("default")
+        await coordinator.async_refresh()
+        assert coordinator.data.locked is True
+        assert coordinator.ble_proven
+        locked_locally.answer(command, payload, key=aes_key)
+        await coordinator.async_refresh()
+        assert coordinator.last_update_success
+        assert coordinator.data.locked is False
+        assert not coordinator.ble_proven
 
     async def test_a_silent_lock_falls_back_to_the_cloud(
         self, coordinator, mock_api_responses, in_range, locked_locally, monkeypatch

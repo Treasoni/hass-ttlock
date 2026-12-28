@@ -2,6 +2,8 @@
 
 本文适用于已经用 Docker 运行 Home Assistant（HA）的用户。完成后，你可以在 HA 查看门锁状态，手动上锁、开锁，并把门锁放到仪表盘。**只用云端控制和轮询时，HA 需要能访问通通锁云服务，无需向公网开放 HA。**
 
+如果你已经在用 [jbergler 的原版集成](https://github.com/jbergler/hass-ttlock)，请先看[更新与回退](#8-更新与回退)。原版已有中国区真机验证记录，本仓库的候选包仍待[现场验收](acceptance-zh-CN.md)。
+
 ## 1. 先在手机上验证远程开锁
 
 通通锁云端通过**配套网关**或**锁内置的 Wi-Fi** 下发指令。只有手机靠近才能开锁的设备，需要先确认能否接入网关。具体要求见[通通锁官方接入指南](https://cnopen.ttlock.com/document-pages/userGuide/getStarted)。
@@ -29,17 +31,28 @@
 
 ## 3. 选择一个安装来源
 
-[hacs.json](../hacs.json) 声明的最低 HA 版本为 `2026.10.0`。已有原版用户请先看第 8 节。首次发版前，候选包仅供隔离测试。中国区和国际区的实测情况以各版说明为准。
+本集成最低支持 **HA 2026.10.0**。安装前先[备份 HA](https://www.home-assistant.io/common-tasks/general/backups/)，再到[本仓库的发布页](https://github.com/Treasoni/hass-ttlock/releases)确认有兼容的正式版和附件 `ttlock.zip`。Marketplace 和 HACS 都按 [hacs.json](../hacs.json) 中的 [`zip_release` 和 `filename`](https://contributors.home-assistant.io/marketplace/reference/hacs-json/) 查找这个附件。首次正式发布前，候选包和开发分支只供隔离测试。
 
-### 正式版与 HACS
+### HA 2026.11 及以上，使用内置 Marketplace
 
-1. 在[本仓库的发布页](https://github.com/Treasoni/hass-ttlock/releases)确认有正式版及 `ttlock.zip`，先备份 HA。没有正式版时请勿把默认开发分支当作稳定版。
-2. 打开 HACS 右上角菜单 → [自定义存储库](https://www.hacs.xyz/docs/faq/custom_repositories/)，地址填 `https://github.com/Treasoni/hass-ttlock`，类别选 **Integration（集成）**。核对仓库归属后下载正式版本并重启 HA。
-3. 手动安装时，把同一份压缩包解压到 HA 配置目录下的 `custom_components/ttlock/`，确保 `manifest.json` 直接位于此目录。选择一种更新方式即可。新用户重启后进入第 4 节。
+从 [HA 2026.11](https://www.home-assistant.io/blog/2026/11/04/release-202611/) 起，Container 也内置了 [Marketplace](https://www.home-assistant.io/integrations/marketplace/)，无需另装 HACS。
 
-### 开发版手动安装
+1. 打开 **设置 → Marketplace**。首次使用时阅读社区内容提示，确认接受后，点击右上角的 **Add from link**。
+2. 添加自定义仓库需要连接 GitHub。按提示打开 GitHub 页面，输入设备授权码并确认。已连接的用户可跳过这一步。
+3. 在 **GitHub link** 填入 `https://github.com/Treasoni/hass-ttlock`，点击 **Add**。如果提示选择 **Type**，选 **Integration** 后再点 **Add**。
+4. 在列表中打开该仓库，确认维护者是 `Treasoni`，点击 **Install**，核对版本后确认安装。若直接进入配置页，接着按第 4 节填写。若提示重启，先重启 HA。
 
-先备份 HA 配置。在 **Docker 宿主机** 上运行以下命令，先用第一条找出 HA 容器名，再把后续命令中的 `homeassistant` 换成实际名称。
+### HA 2026.10.x，使用旧版 HACS
+
+已安装 HACS 的用户可继续用它。打开 **HACS → 右上角 ⋮ → [Custom repositories](https://www.hacs.xyz/docs/faq/custom_repositories/)**，添加 `https://github.com/Treasoni/hass-ttlock`，类型选 **Integration**。打开该仓库，点击 **Download** 下载正式版，重启 HA 后进入第 4 节。
+
+### 手动安装正式版
+
+所有受支持的版本都可以手动安装。下载发布附件 `ttlock.zip`，在 HA 配置目录下新建空的 `custom_components/ttlock/` 并将附件解压到其中。确认容器内的路径为 `/config/custom_components/ttlock/manifest.json`，再重启 HA 并进入第 4 节。若目录已存在，请先按第 8 节核对来源。
+
+### 手动安装开发版，仅供隔离测试
+
+在 **Docker 宿主机** 上运行以下命令，先用第一条找出 HA 容器名，再把后续命令中的 `homeassistant` 换成实际名称。
 
 ```sh
 docker ps --format '{{.Names}}  {{.Image}}'
@@ -69,7 +82,7 @@ docker restart homeassistant
 
 ## 4. 在 HA 添加 TTLock
 
-1. 等 HA 重新启动，进入 **设置 → 设备与服务 → 添加集成**，搜索 **TTLock**。
+1. 如果 Marketplace 已打开 TTLock 配置页，直接继续。否则进入 **设置 → 设备与服务 → 添加集成**，搜索 **TTLock**。
 2. 按第 2 节填写应用凭据。若 HA 已保存过凭据，选择与当前区域匹配的应用。
 3. 在 **Region** 里，中国区用户要把默认的 **EU / International** 改为 **China**。填入手机 App 账号与密码，提交。
 4. 出现 Webhook 地址时可以直接提交完成设置，稍后再注册回调。在 TTLock 集成页打开设备列表，应能找到目标门锁及其 `lock.*` 实体。
@@ -122,25 +135,37 @@ entities:
 
 | 现象 | 先检查什么 |
 | --- | --- |
-| 搜不到 TTLock | 检查 HA 版本、`manifest.json` 所在层级和容器是否已重启。刷新浏览器后仍无结果，查看 **设置 → 系统 → 日志** 中的 `ttlock` 加载错误 |
+| Marketplace 搜不到本仓库 | 按第 3 节用 **Add from link** 添加自定义仓库，检查 GitHub 连接和发布页的 `ttlock.zip`。只看名称可能选中原版 |
+| 已安装但添加集成时搜不到 TTLock | 检查 HA 版本、`manifest.json` 所在层级及是否有重启提示。刷新浏览器后仍无结果，查看 **设置 → 系统 → 日志** 中的 `ttlock` 加载错误 |
 | 提示 Client ID 无效 | 核对区域、应用审核状态及成对的 ID 和 Secret。在 **设置 → 设备与服务 → 右上角菜单 → [应用凭据](https://www.home-assistant.io/integrations/application_credentials/)** 检查是否选用了旧应用 |
 | 密码错误或登录后没有门锁 | 用相同账号登录手机 App，检查能否看到目标门锁。核对 HA 中所选区域和共享电子钥匙的有效期 |
 | 开锁返回 `-4043` 或提示不支持该操作 | 按[通通锁官方建议](https://cnopen.ttlock.com/document-pages/cloud/gateway/unlock)，让管理员靠近门锁用蓝牙检查 **远程开锁**，换锁或重新添加后尤其需要复查。共享门锁还要为该电子钥匙开启远程权限，确认未冻结、未过期。重做第 1 节的移动网络测试，再试 HA。仍失败时核实型号和固件是否支持该操作 |
 | 门锁不可用或操作超时 | 先在 App 检查网关是否在线、与门锁距离是否合适，或 Wi-Fi 锁是否在线，再重新加载集成。若提示时间错误，检查宿主机时钟同步 |
 | 能控制但状态更新慢 | 用 `ttlock.update_state` 单次核对。若已配置推送，核对当前回调地址、管理员账号和开发者应用，参阅[官方常见问题](https://cnopen.ttlock.com/document-pages/example/FAQ) |
 
-需要提交问题时，提供 HA 版本、安装时记下的 Git 提交号、失败动作及错误码。公开截图或诊断文件前，遮盖账号、设备标识、门锁记录、凭据和回调地址。
+需要提交问题时，提供 HA 版本、安装来源、集成版本或 Git 提交号、失败动作及错误码。请将原始诊断文件和日志留在本机。分享截图前遮盖账号、设备标识、门锁记录、凭据和回调地址。
 
 ## 8. 更新与回退
 
-原版和本仓库共用 `ttlock` 目录。迁移前建立[可恢复的 HA 备份](https://www.home-assistant.io/common-tasks/general/backups/)，保存原版安装包，记下实体 ID、自动化引用和更新来源。**不要删除 HA 中的 TTLock 配置条目或应用凭据**。删除最后一个账号条目可能清除共享云回调。
+### 从 HACS 升级到 Marketplace
 
-切换来源时先停止旧仓库对目录的管理，再安装本仓库版本。不要装好新版后再通过旧仓库卸载。若 HACS 阻止切换或要求删除已配置的集成，先停止操作，保留原版并查阅本版迁移说明。首次切换路径以隔离环境验收结果为准。安装后确认只有一个来源，原实体、网关、自动化、状态和事件回调仍正常。
+升级至 HA 2026.11 或更高版本后，HA 启动时会[自动迁移 HACS 已安装的内容](https://www.home-assistant.io/integrations/marketplace/#coming-from-hacs)。如果原来装的是 `jbergler/hass-ttlock`，迁移后仍由原仓库提供更新。只想继续用原版的用户，无需添加本仓库或重新配置 TTLock。
 
-HACS 用户在同一来源内可以[选择上一正式版](https://www.hacs.xyz/docs/use/repositories/dashboard/#downloading-a-specific-version-of-a-repository)重新下载并重启。如果发布说明标明旧版无法读取新配置，需按说明恢复升级前的兼容备份。恢复所选范围会影响备份之后的修改。恢复后复查账号授权和外部回调。
+### 切换到本仓库
+
+两个仓库的集成域都是 `ttlock`，使用同一个 `custom_components/ttlock/` 目录。切换前建立[可恢复的 HA 备份](https://www.home-assistant.io/common-tasks/general/backups/)，保存原版安装包，记下实体 ID、自动化引用和更新来源。**保留 HA 中的 TTLock 配置条目和应用凭据。** 删除最后一个账号条目可能清除共享云回调。
+
+先在隔离环境按目标版本的迁移说明验证切换和回退。若 Marketplace 或 HACS 要求删除现有配置、提示目录冲突，或无法确认只有一个仓库管理此目录，请停止切换并保留原版。切勿在安装新版后再用旧来源卸载。切换后检查原实体、网关、自动化、状态和事件回调。
+
+### 在同一来源更新或回退
+
+- **Marketplace。** 保持 GitHub 连接以检查自定义仓库更新。在 **设置 → 更新** 查看发布说明，备份后安装并重启 HA。若需回退，按[官方建议](https://www.home-assistant.io/integrations/marketplace/#installing-another-version)恢复更新前的备份，避免用 **Install another version** 直接降级。
+- **旧版 HACS。** 在同一仓库内下载兼容版本并重启。若需要[重新下载指定版本](https://www.hacs.xyz/docs/use/repositories/dashboard/#downloading-a-specific-version-of-a-repository)，先确认它可以读取现有配置，否则恢复对应的备份。
+
+恢复备份会影响所选范围内备份之后的修改。恢复后复查账号授权和外部回调。
 
 手动安装的用户按以下步骤处理。
 
-1. **备份。** 记录当前提交号，备份 HA 配置。把旧的 `ttlock` 目录另存到仓库和 `custom_components` 之外的私有位置。若原来由 HACS 管理，先确认后续只用一种方式更新。
-2. **更新。** 在新的目录取得目标版本源码。将旧 `ttlock` 目录完整移出 `custom_components`，按第 3 节复制新版并重启，避免新旧文件混用。按第 5 节复查实体和实际动作。
+1. **备份。** 记录当前版本或提交号，备份 HA 配置。把旧的 `ttlock` 目录另存到仓库和 `custom_components` 之外的私有位置。
+2. **更新。** 将旧 `ttlock` 目录完整移出 `custom_components`，按第 3 节解压目标版本的 `ttlock.zip` 或在测试环境复制源码并重启，避免新旧文件混用。按第 5 节复查实体和实际动作。
 3. **回退。** 如果新版加载或控制异常，将新版目录移出，恢复备份的旧 `ttlock` 目录，重启容器并复查。若配置也有变更，再评估是否需要恢复对应的 HA 备份。

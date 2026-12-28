@@ -20,3 +20,11 @@ The credentials come from the cloud API this integration already authenticates a
 - **The webhook path stays.** For a lock with a gateway it remains the near-real-time path; nothing local replaces it.
 - **A proxy needs no code.** HA's bluetooth component presents ESPHome proxies through the same API as a local adapter, so range can be extended later without touching this integration.
 - **No key material is logged.** `ble_protocol.py` has no logger by design, and `ble.py` logs only addresses and connection errors: a debug line carrying a key, plaintext or decoded frame would leak into logs attached to bug reports.
+
+## Security review for legacy status reads
+
+The device protocol fixes the encryption format for local status reads. The device does not send a cryptographic authentication tag. Changing only the integration would break compatibility. A checksum and a well-formed reply cannot establish who sent it. See the [cryptography guidance on message authentication](https://cryptography.io/en/latest/hazmat/primitives/symmetric-encryption/).
+
+The integration checks the protocol version, response command, echoed request, success indicator and usable bolt state before treating a read as successful. Invalid responses do not extend local reachability. Normal polling can fall back to the cloud. Raw frames stay out of checksum error messages. Control commands stay on the cloud path. Do not rely solely on Bluetooth state for access decisions. Users with a cloud route can disable **Read locks over Bluetooth**.
+
+[The Semgrep check](../../.github/scripts/check_semgrep.py) records one reviewed finding for the existing cipher constructor in `ble_protocol.py`. It checks the specific rule, path and return statement. The scan runs with inline suppressions disabled. Other results and incomplete scans fail the job. Review this decision if the transport or device firmware changes. Retire the exception when supported devices provide authenticated status messages.

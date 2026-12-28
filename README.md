@@ -2,16 +2,15 @@
 
 **[中文教程 · 在 Home Assistant 中接入通通锁云服务](docs/guide-zh-CN.md)**
 
-使用 Docker 部署 Home Assistant 的用户，可以从这里开始。教程涵盖中国区开发者应用申请、网关配置、手动安装、远程开关锁、仪表盘和 `-4043` 排障。
+使用 Docker 部署 Home Assistant 的用户，可以从这里开始。教程涵盖中国区开发者应用、网关配置、远程开关锁、仪表盘和 `-4043` 排障。HA 2026.11 起可使用内置 Marketplace，2026.10.x 用户仍可使用 HACS。两种版本都支持手动安装。
 
-本仓库由 Treasoni 独立维护，基于 [Jonas Bergler 的原版集成](https://github.com/jbergler/hass-ttlock)。`develop` 用于开发，稳定版从 `main` 发布。首次正式发布前，请只在测试环境中试用候选包。参阅[迁移与回退指南](docs/guide-zh-CN.md#8-更新与回退)和[维护指南](docs/maintenance.md)。
+本仓库由 Treasoni 独立维护，基于 [Jonas Bergler 的原版集成](https://github.com/jbergler/hass-ttlock)。**已完成中国区真机验证的是原版，本仓库候选包仍待现场验收。** 首次正式发布前，请只在隔离环境中试用候选包。参阅[迁移与回退指南](docs/guide-zh-CN.md#8-更新与回退)和[维护指南](docs/maintenance.md)。
 
 ## About this integration
 
 Home Assistant integration for TTLock-based locks. It uses the TTLock cloud for setup and control, and can read lock state directly over Bluetooth.
 
 [Releases](https://github.com/Treasoni/hass-ttlock/releases) · [Test runs](https://github.com/Treasoni/hass-ttlock/actions/workflows/lint_test.yml) · [Coverage](https://app.codecov.io/github/Treasoni/hass-ttlock) · [Report an issue](https://github.com/Treasoni/hass-ttlock/issues/new/choose)
-
 
 ## Features
 
@@ -44,9 +43,21 @@ The polling intervals and Bluetooth setting are under **Settings > Devices & ser
 | Lock or unlock from Home Assistant | A TTLock gateway or built-in Wi-Fi, with Remote unlock enabled |
 | Get near-real-time updates | A webhook URL that TTLock can reach from the public internet |
 | Read state over Bluetooth | A Home Assistant Bluetooth adapter or ESPHome Bluetooth proxy in range |
-| Read a lock without a gateway or Wi-Fi | Bluetooth range; updates are scheduled, not instant |
+| Read a lock without a gateway or Wi-Fi | Bluetooth range for scheduled updates |
 
 ## Installation and setup
+
+### Choose one installation source
+
+Home Assistant **2026.10.0 or later** is required. Check [this fork's releases](https://github.com/Treasoni/hass-ttlock/releases) for a stable version with `ttlock.zip`. Both Marketplace and HACS read [hacs.json](hacs.json) to find the [ZIP release asset](https://contributors.home-assistant.io/marketplace/reference/hacs-json/). Until one is published, use candidates only in an isolated test instance.
+
+**Already using the original integration?** Read [Updates and switching sources](#updates-and-switching-sources) first. For a new installation, [back up Home Assistant](https://www.home-assistant.io/common-tasks/general/backups/) and choose one method.
+
+| Home Assistant version | How to install this fork |
+|---|---|
+| [2026.11 and later](https://www.home-assistant.io/blog/2026/11/04/release-202611/), including Container | Open **Settings > Marketplace > Add from link**. Connect GitHub when prompted. Enter `https://github.com/Treasoni/hass-ttlock` under **GitHub link** and select **Add**. If asked for a type, choose **Integration**. Open the repository, select **Install**, review the version and confirm. Follow any restart prompt. |
+| 2026.10.x with HACS | In **HACS > ⋮ > [Custom repositories](https://www.hacs.xyz/docs/faq/custom_repositories/)**, add `https://github.com/Treasoni/hass-ttlock` as **Integration**. Download the stable release and restart Home Assistant. |
+| Any supported version, manual installation | Extract the release asset `ttlock.zip` into an empty `custom_components/ttlock/` in the HA configuration folder. Check that `manifest.json` sits directly inside that directory and restart Home Assistant. |
 
 ### Create a TTLock Developer application
 
@@ -59,20 +70,27 @@ TTLock has separate EU/International and China clouds. Your TTLock account and D
 
 Accounts, Developer applications, and locks are not shared between these clouds. Using EU and China entries at the same time in one Home Assistant installation is not currently documented as supported.
 
-1. Open the Developer portal for your region and create an account.
-2. Register an application. Approval can take a few days.
-3. Once a stable [release](https://github.com/Treasoni/hass-ttlock/releases) is available, add `https://github.com/Treasoni/hass-ttlock` as a [custom integration repository in HACS](https://www.hacs.xyz/docs/faq/custom_repositories/) and select that release. For a manual installation, extract `ttlock.zip` into `custom_components/ttlock/` and restart Home Assistant. Both repositories use the same `ttlock` directory. Back up first and keep a single update source. Retain existing HA entries when switching.
-4. [Add the TTLock integration](https://my.home-assistant.io/redirect/config_flow_start/?domain=ttlock).
-5. Enter the Client ID and Client Secret from your Developer application.
-6. Choose your region, then enter the username and password from the TTLock mobile app. Do not use your Developer portal login here.
-7. Copy the webhook URL shown during setup into the **Callback URL** field of your Developer application.
-8. Lock or unlock a door. The webhook repair notice will clear after Home Assistant receives an event.
+1. Create a Developer account in the matching portal and register an application. Wait for approval.
+2. Continue in the setup dialog if [Marketplace](https://www.home-assistant.io/integrations/marketplace/) opened it. Otherwise, [add TTLock](https://my.home-assistant.io/redirect/config_flow_start/?domain=ttlock) under **Settings > Devices & services > Add integration**.
+3. Enter the Client ID and Client Secret from your Developer application.
+4. Choose your region, then enter the username and password from the TTLock mobile app. For mainland China accounts, change the default **EU / International** to **China**.
+5. Submit the webhook screen to finish. You can register the callback later. Cloud control and scheduled polling work without a public Home Assistant URL.
+
+### Optional webhook updates
+
+For near-real-time events, copy the webhook URL into the **Callback URL** field of your Developer application. The webhook repair notice clears after Home Assistant receives a valid event.
 
 The webhook URL must be reachable from the public internet. It cannot be behind a VPN login, HTTP authentication, Cloudflare Access, or another login page. If you protect Home Assistant with a reverse proxy, allow the exact `/api/webhook/...` path without authentication.
 
 You can find the webhook URL again under **Settings > Devices & services > TTLock > Configure**. Locks still update by polling if the webhook is not working.
 
 TTLock allows one callback URL per Developer application. If several TTLock accounts use the same Client ID, this integration shares one webhook URL between them.
+
+### Updates and switching sources
+
+When you upgrade to 2026.11 or later, [Marketplace migrates HACS installations](https://www.home-assistant.io/integrations/marketplace/#coming-from-hacs) on startup. If you installed `jbergler/hass-ttlock`, your update source stays with that project. Keep GitHub connected for custom repository updates. Install updates under **Settings > Updates** and restart Home Assistant. To roll back a Marketplace update, restore the pre-update backup.
+
+Both repositories share the `ttlock` domain and directory. Before switching to this fork, save the original package and a restorable HA backup, then check the release's migration instructions in an isolated instance. Keep the existing TTLock entries and application credentials. If switching requires deleting them or leaves two sources managing the same directory, stop and keep the original installation.
 
 ### Enable Remote unlock
 
@@ -89,11 +107,12 @@ Local Bluetooth is enabled by default when Home Assistant's [Bluetooth integrati
 
 The integration gets the read key from the TTLock cloud. It does not need a second mobile-app login. A successful read reports lock, battery, and supported door state.
 
+TTLock's legacy Bluetooth protocol does not authenticate status messages. Avoid using a Bluetooth reading alone to authorize access. For cloud-only checks on a lock with a gateway or Wi-Fi, clear **Read locks over Bluetooth** under **Configure**. See the [protocol review](docs/adr/0003-local-ble-transport.md#security-review-for-legacy-status-reads).
+
 - Bluetooth cannot lock or unlock the device. TTLock's Developer API does not provide the secret needed for those commands.
 - A lock with a gateway or built-in Wi-Fi keeps using webhook updates. Bluetooth handles the state check locally when it can.
 - A lock without a cloud route is read over Bluetooth every 5 minutes. A manual turn may take that long to appear in Home Assistant.
 - The Bluetooth Signal sensor shows whether the lock is in range. Around -80 dBm and below, connections can be slow or fail.
-- Bluetooth can be turned off under **Configure** by clearing **Read locks over Bluetooth**.
 
 ## Shared locks
 
@@ -131,7 +150,7 @@ Calling `ttlock.update_state` often can use a large part of the TTLock API allow
 
 ## Community-reported locks
 
-These locks have worked for at least one user. A report does not mean every feature works on every firmware version.
+These reports come from the original project. A user has tested the original integration on a real lock in the China region. This fork's candidate still needs its own [on-device checks](docs/acceptance-zh-CN.md). Support varies by model and firmware.
 
 You can report your lock model, firmware, connection method and tested features in [this fork's issue tracker](https://github.com/Treasoni/hass-ttlock/issues). Omit identifiers and access details.
 
@@ -145,7 +164,7 @@ You can report your lock model, firmware, connection method and tested features 
 
 ## Troubleshooting
 
-Start by updating hass-ttlock to the latest release and restarting Home Assistant. If the problem remains, download diagnostics from the affected TTLock device before changing or removing anything.
+Check the installed version and update source. Save diagnostics from the affected TTLock device privately before making changes. If a compatible fix is available from the same source, back up, update and restart Home Assistant.
 
 ### No lock appears after setup
 
@@ -157,7 +176,7 @@ Start by updating hass-ttlock to the latest release and restarting Home Assistan
 
 ### A lock is unavailable
 
-The lock is not Connectable: neither the TTLock cloud nor Bluetooth can currently reach it. Check the gateway status and the disabled-by-default Gateway Signal and Bluetooth Signal sensors.
+The lock is unavailable when neither the TTLock cloud nor Bluetooth can reach it. Check the gateway status and the disabled-by-default Gateway Signal and Bluetooth Signal sensors.
 
 ### Changes appear only after a poll
 
@@ -171,7 +190,7 @@ For a Shared lock, the owner must also enable Remote unlock for your Ekey.
 
 ### Invalid Client ID
 
-Use the Client ID and Client Secret from the TTLock Developer portal. Home Assistant stores them under [Application Credentials](https://www.home-assistant.io/integrations/application_credentials). Remove the invalid credentials there, then add the integration again.
+Check the Client ID and Client Secret for the selected region under [Application Credentials](https://www.home-assistant.io/integrations/application_credentials). When setting up a new account, select the matching Developer application. Preserve credentials that existing entries use.
 
 ### Invalid username or password
 
@@ -195,12 +214,9 @@ After it no longer has any entities and is gone from the TTLock account, remove 
 
 ## Development
 
-For contributors using Codex or Claude Code, see the [project setup guide](docs/ai/overview.md). These tools are optional for Home Assistant users.
+Development takes place on `develop`. Stable releases will come from `main` after verification. For contributors using Codex or Claude Code, see the [project setup guide](docs/ai/overview.md). These tools are optional for Home Assistant users.
 
-TTLock Cloud API documentation:
-
-- [EU / International](https://euopen.ttlock.com/document)
-- [China](https://cnopen.ttlock.com/document)
+TTLock publishes separate Cloud API documentation for [EU / International](https://euopen.ttlock.com/document) and [China](https://cnopen.ttlock.com/document).
 
 ## Credits
 

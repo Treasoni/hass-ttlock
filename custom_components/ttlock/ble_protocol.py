@@ -414,15 +414,11 @@ class Frame:
             )
 
         body = raw[: HEADER_LENGTH + length]
-        if (actual := raw[HEADER_LENGTH + length]) != (
-            want := crc8_maxim(_checksummed(body))
-        ):
-            # ChecksumError, not a fatal parse error: a single flipped bit on
-            # the air leaves magic, terminator and declared length all intact
-            # and fails only here, so this means retry. Safe to report - the
-            # header is public and the payload is ciphertext.
+        if raw[HEADER_LENGTH + length] != crc8_maxim(_checksummed(body)):
+            # Callers log the exception. Keep raw frames out of diagnostics,
+            # including replies to commands that have no encryption.
             raise ChecksumError(
-                f"CRC is {actual:#04x}, expected {want:#04x}; frame was {raw.hex()}"
+                f"CRC mismatch in {len(raw)}-byte frame (declared payload {length} bytes)"
             )
 
         # A non-zero scramble key means legacy XOR obfuscation. Refusing loudly

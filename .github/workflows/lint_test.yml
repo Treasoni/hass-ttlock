@@ -90,6 +90,7 @@ jobs:
           python-version: '3.14'
       - run: node --test .github/scripts/sync_upstream.test.mjs
       - run: python .github/scripts/test_build_release.py
+      - run: python .github/scripts/test_check_semgrep.py
 
   migration:
     name: Original → candidate → rollback

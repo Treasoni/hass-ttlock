@@ -6,11 +6,16 @@ T-01 已完成共享配置的预览、同步和复核。保留原有项目规则
 
 T-02 已在 GitHub 启用 Actions，为 Lint & Test 添加手动触发入口，保留原有 push 和 pull request 触发条件。已启用 Issues、添加仓库主题并补充门锁集成分类。
 
+T-04 完成 [Marketplace 与 HACS 安装指南](../guide-zh-CN.md)和[蓝牙状态读取审查](../adr/0003-local-ble-transport.md#security-review-for-legacy-status-reads)。原作者版本的中国区实测反馈只适用于原版。
+
 ## 正在进行
 
-T-03 的维护工作流和首版候选包已在 `develop` 验证。发布前还需处理[已知问题](issues.md)，完成[中国区现场验收](../acceptance-zh-CN.md)并核实 HACS 更新来源。未创建 `main`、标签、草稿或正式发布。
+T-03 的维护工作流和首版候选包已在 `develop` 验证。发布前需复核[已知限制](issues.md)，使用最新构建完成[中国区现场验收](../acceptance-zh-CN.md)，并核实 Marketplace 和旧 HACS 的更新来源。未创建 `main`、标签、草稿或正式发布。
 
 ## 验证记录
+
+- **T-04 · 提交前。** [Ubuntu 验证](https://github.com/Treasoni/hass-ttlock/actions/runs/52252465740)通过 `script/check`、608 个单元测试、打包和迁移回退，以及仓库校验。新增 6 个蓝牙状态回复场景。[HA 检查](https://github.com/Treasoni/hass-ttlock/actions/runs/52252465918)中，2026.10.0 基础检查通过，2026.11.0 与 2026.12.3 各通过 608 个测试。临时分支不使用 Codecov 密钥。
+- **T-04 · 扫描与文档。** [Semgrep](https://github.com/Treasoni/hass-ttlock/actions/runs/52252465809) 扫描 19 个文件，1 项已审查，0 项阻断。`python .github/scripts/test_check_semgrep.py` 的 4 组测试通过。已核对本地文档链接、安装版本和 YAML 示例。未操作真实门锁或商店界面。蓝牙处理已变化，旧包验收记录不能代替新包。
 
 - **T-03 · 起点。** 开始时自有开发分支为 `68ff274`，上游为 `671f754`。[对比起点](https://github.com/Treasoni/hass-ttlock/compare/671f754...68ff274)时已包含上游全部提交。[同步预演](https://github.com/Treasoni/hass-ttlock/actions/runs/52116630543)确认没有新提交，未写分支或 PR。已允许工作流创建 PR，默认只读。脚本不批准、不合并。隔离仓库的 `node --test .github/scripts/sync_upstream.test.mjs` 验证无更新、合并、重复执行、冲突、受保护文件变化和权限失败等场景。
 - **T-03 · Linux。** 代码提交 [e1a73c4](https://github.com/Treasoni/hass-ttlock/commit/e1a73c4b0f6d2faf9d0c9b0dfdacc3fb7c515e9e) 的 [Lint & Test](https://github.com/Treasoni/hass-ttlock/actions/runs/52117788998) 七项通过。`script/check` 完成格式、静态、类型与 602 个用例。相对 590 个用例的基线，新增 12 个地区、授权、控制错误、回调及网关兼容场景。核对 [Codecov](https://app.codecov.io/github/Treasoni/hass-ttlock/commit/e1a73c4b0f6d2faf9d0c9b0dfdacc3fb7c515e9e) 的同一提交，602 个独立用例通过，覆盖 2441 / 2504 行（97.48%）。独立 Semgrep 扫描仍有一项告警。

@@ -30,8 +30,9 @@ git diff --cached --stat
 
 ## 每周及每次改动
 
-- [HA compatibility](https://github.com/Treasoni/hass-ttlock/actions/workflows/ha_compat.yml) 每周一 UTC 04:27 独立运行。集成、测试、版本或兼容检查本身变化时也会触发。最低版检查安装、服务及登录表单，锁定版和最新稳定版运行完整测试。无自有正式版时可以提供本仓库的候选提交号。若配套插件缺失，先检查依赖状态，不能把未运行的用例算作通过。
+- [HA compatibility](https://github.com/Treasoni/hass-ttlock/actions/workflows/ha_compat.yml) 每周一 UTC 04:27 独立运行。推送到 `develop` 或 `hotfix/*` 时，涉及集成、测试、版本或工作流本身的改动会触发该提交的检查。最低版检查安装、服务及登录表单，锁定版和最新稳定版运行完整测试。无自有正式版时可以提供本仓库的候选提交号。若配套插件缺失，先检查依赖状态，不能把未运行的用例算作通过。
 - [Lint & Test](https://github.com/Treasoni/hass-ttlock/actions/workflows/lint_test.yml) 保留手动入口。测试作业生成两个 XML 文件，可信分支的独立作业上传到 [Codecov](https://app.codecov.io/github/Treasoni/hass-ttlock)。按相同提交号核对报告和 pytest 数量。PR 不上传到 Codecov。
+- [Semgrep](https://github.com/Treasoni/hass-ttlock/actions/workflows/semgrep.yaml) 保留原始扫描结果。摘要分别列出阻断项和已审查项。唯一的[蓝牙读取兼容性例外](adr/0003-local-ble-transport.md#security-review-for-legacy-status-reads)不适用于其他位置、规则或新告警。
 - 查看 [Actions](https://github.com/Treasoni/hass-ttlock/actions) 的失败通知和最近执行时间。公开仓库长期无活动后，[定时工作流可能停用](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)，恢复时手动试跑并检查下一次定时结果。
 - 如果最新 HA 上仅开发版失败，先检查近期变更。两个版本均失败时先排除插件和包安装问题，再核对 HA 变更。最新稳定版使用对应的 `pytest-homeassistant[bluetooth]`，避免间接依赖漂移。更新项目锁定版时同步更新 HA、配套测试插件和锁文件。
 - 对照[中国区](https://cnopen.ttlock.com/document)和[国际区](https://euopen.ttlock.com/document)的实际接口。只将虚构数据加入回归测试，覆盖令牌失效、权限限制、网关异常和事件回调。国际区未做真机验证。定期模拟测试无法发现所有真实平台变化。
@@ -39,11 +40,11 @@ git diff --cached --stat
 ## 发版前核对
 
 1. 从 `develop` 选定候选提交。先核查上游版本、本仓库标签和版本顺序。运行 [Build TTLock candidate](https://github.com/Treasoni/hass-ttlock/actions/workflows/release.yaml)，填入候选版本，保持 `draft` 关闭。本地等价命令见下方。保存提交号和内层 `ttlock.zip` 的 SHA-256，核对版本、根目录、翻译和 LICENSE。
-2. 在隔离 HA 演练新装、从原版切换、后续升级和回退。迁移测试用独立进程和模拟的 HA 存储，沿用自定义实体 ID、设备、自动化和回调标识。它不操作 HACS 界面。首次迁移和配置、存储、标识、回调变更时还应在隔离实例核对 HACS 只保留一个更新来源。
+2. 在隔离 HA 演练新装、从原版切换、后续升级和回退。迁移测试用独立进程和模拟的 HA 存储，沿用自定义实体 ID、设备、自动化和回调标识。它不操作商店界面。首次迁移和配置、存储、标识、回调变更时还应在隔离实例核对 Marketplace（2026.10.x 使用旧 HACS）只保留一个更新来源。
 3. 首次发布和重要变更按[中国区现场验收单](acceptance-zh-CN.md)由维护者在现场验证中国区授权、门锁与网关、新的云端状态响应、日常事件及相关控制。区分蓝牙、缓存和云端响应。确认环境安全并备有其他开门方式，由维护者手动操作和核对最终锁闭状态。CI 不操作真实设备，勿在第二套联网实例复用生产凭据或修改生产回调。
-4. 记录升级前后实体、设备、自动化、回调和恢复结果。常规版本应能装回上一稳定包。重大升级若需恢复配置，提前验证备份、标注影响范围及后续改动被覆盖的风险。记录中只写结论和脱敏错误。
+4. 记录升级前后实体、设备、自动化、回调和恢复结果。手动安装的常规版本应能装回上一稳定包。Marketplace 更新按[官方说明](https://www.home-assistant.io/integrations/marketplace/#installing-another-version)恢复更新前备份。重大升级若需恢复配置，提前验证备份、标注影响范围及后续改动被覆盖的风险。记录中只写结论和脱敏错误。
 5. 首版验收完成后再从已测提交建立 `main`。后续通过发布 PR 合入 `main`。为稳定分支启用适合单人维护的检查并禁止强推，核对 `main` 上同一提交的测试结果。实测不完整时保留候选状态。
-6. 在 `main` 手动运行打包工作流，填入相同版本及 `verified_sha256`，完成验收后才勾选 `verified_on_device` 和 `draft`。核对草稿中的目标、附件、安装说明、适配范围与回退说明。维护者单独决定是否公开。发布后用 HACS 自定义仓库核对下载、版本和升级。紧急修复从 `main` 开 `hotfix/*`，发布修复后合回 `develop`。
+6. 在 `main` 手动运行打包工作流，填入相同版本及 `verified_sha256`，完成验收后才勾选 `verified_on_device` 和 `draft`。核对草稿中的目标、附件、安装说明、适配范围与回退说明。维护者单独决定是否公开。发布后分别用 Marketplace 和旧 HACS 自定义仓库核对下载、版本和升级。紧急修复从 `main` 开 `hotfix/*`，发布修复后合回 `develop`。
 
 以下命令在仓库根目录的 Linux 环境使用。版本号仅为示例。
 
@@ -52,6 +53,7 @@ uv sync --locked --all-extras --dev
 script/check
 node --test .github/scripts/sync_upstream.test.mjs
 python3 .github/scripts/test_build_release.py
+python3 .github/scripts/test_check_semgrep.py
 python3 .github/scripts/build_release.py 0.19.0
 python3 .github/scripts/build_release.py --verify-only 0.19.0
 bash script/check-migration 0.19.0
@@ -65,4 +67,4 @@ bash script/check-migration 0.19.0
 - HA 最低版加载结果、锁定版与最新稳定版完整测试结果
 - 原版来源、迁移结果、实体与自动化检查、恢复方式及结果
 - 中国区实测功能、未实测区域及原因、已知限制
-- 草稿核对人、是否批准公开、发布后的 HACS 安装与升级结果
+- 草稿核对人、是否批准公开、发布后的 Marketplace 与旧 HACS 安装和升级结果
